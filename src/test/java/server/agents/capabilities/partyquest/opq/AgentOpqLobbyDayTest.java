@@ -132,8 +132,41 @@ class AgentOpqLobbyDayTest {
     }
 
     @Test
-    void aHumanLedTuesdayRunnerInJumpShoesCastsNothingNew() {
-        assertEquals(0, tuesdayLobbyCasts(true));
+    void aHumanLedTuesdayRunnerInJumpShoesCastsItsHasteForTheBoxToo() {
+        // 2026-11-26 (user approved): the human-led Tuesday lobby, same rule as the stock one.
+        assertEquals(1, tuesdayLobbyCasts(true));
+    }
+
+    @Test
+    void aHumanLedTuesdayLobbyGoesToTheCompanionThatReachesTheBox() {
+        // Read from code 2026-11-25: the conductor seated Tuesday's lobby by the lounge's jump-only climber rule, so a
+        // companion in jump shoes without Haste (first by id) took it and could not reach the box. Pel has Haste.
+        AgentOpqLobbyDay.clock = () -> ZonedDateTime.of(2026, 11, 24, 12, 0, 0, 0, ZoneId.systemDefault())
+                .toInstant().toEpochMilli();
+        try (OpqRunFixture run = new OpqRunFixture()) {
+            Character lead = run.human(1, "Crewfriend");
+            Character shoes = run.companion(2, "Vex");
+            Character pel = run.companion(3, "Pel");
+            Character base = run.companion(4, "Kes");
+            Character hal = run.companion(5, "Hal");
+            Character ivy = run.companion(6, "Ivy");
+            AgentOpqSession session = run.session(AgentOpqSession.Mode.HUMAN_ASSISTED, true,
+                    AgentOpqSession.Phase.SPLIT_ROOMS, lead, shoes, pel, base, hal, ivy);
+            for (Character c : List.of(shoes, pel, base, hal, ivy)) {
+                when(c.getTotalMoveSpeedStat()).thenReturn(100);
+                when(c.getTotalJumpStat()).thenReturn(100);
+                when(c.getBuffedValue(BuffStat.JUMP)).thenReturn(null);
+                when(c.getBuffedValue(BuffStat.SPEED)).thenReturn(null);
+            }
+            when(shoes.getTotalJumpStat()).thenReturn(120);
+            when(ivy.getTotalJumpStat()).thenReturn(120);
+            when(pel.getSkillLevel(Bandit.HASTE)).thenReturn(20);
+
+            AgentOpqConductor.assignRooms(session, lead, 3_000L);
+
+            assertEquals(AgentOpqDefinition.Room.LOBBY, session.member(pel.getId()).assignedRoom());
+            assertFalse(session.member(shoes.getId()).assignedRoom() == AgentOpqDefinition.Room.LOBBY);
+        }
     }
 
     /** One lobby pass of a jump-shoed Bandit (jump 120, Haste 20, speed 100) on a Tuesday; the Haste casts it made. */

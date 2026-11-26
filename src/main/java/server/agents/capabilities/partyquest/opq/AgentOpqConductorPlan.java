@@ -45,10 +45,15 @@ final class AgentOpqConductorPlan {
      * One companion as the plan reads it: the room it works now (null for none), whether it carries a piece and
      * whether it climbs the lounge's ledges.
      */
-    record Companion(int id, AgentOpqDefinition.Room room, boolean carrying, boolean climber) {
+    record Companion(int id, AgentOpqDefinition.Room room, boolean carrying, boolean climber, boolean lobbyClimber) {
         /** A companion that climbs (the plan before the lounge's ledges were read). */
         Companion(int id, AgentOpqDefinition.Room room, boolean carrying) {
             this(id, room, carrying, true);
+        }
+
+        /** {@code lobbyClimber} as {@code climber}: the day's LP box wants the lounge's climb (Sunday). */
+        Companion(int id, AgentOpqDefinition.Room room, boolean carrying, boolean climber) {
+            this(id, room, carrying, climber, climber);
         }
     }
 
@@ -111,7 +116,8 @@ final class AgentOpqConductorPlan {
         }
         for (AgentOpqDefinition.Room room : SOLO_ROOMS) {
             if (climbRooms.contains(room) && !complete.contains(room)) {
-                seatAClimber(room, owners, free, taken, climbers(ordered), climbRooms);
+                seatAClimber(room, owners, free, taken, room == AgentOpqDefinition.Room.LOBBY
+                        ? lobbyClimbers(ordered) : climbers(ordered), climbRooms);
             }
         }
         List<Integer> holders = owners.get(AgentOpqDefinition.Room.SEALED);
@@ -137,6 +143,13 @@ final class AgentOpqConductorPlan {
         Map<Integer, Assignment> byId = new LinkedHashMap<>();
         ordered.forEach(companion -> byId.put(companion.id(), plan.get(companion.id())));
         return byId;
+    }
+
+    /** 2026-11-26: the lobby's climbers, by the day's box rule (Tuesday's wants Haste speed, not jump). */
+    private static Set<Integer> lobbyClimbers(List<Companion> companions) {
+        Set<Integer> ids = new HashSet<>();
+        companions.stream().filter(Companion::lobbyClimber).forEach(companion -> ids.add(companion.id()));
+        return ids;
     }
 
     private static Set<Integer> climbers(List<Companion> companions) {

@@ -779,9 +779,9 @@ final class AgentOpqCoordinator {
             member.deferUntil(nowMs + ACTION_RETRY_MS);
             return;
         }
-        // 2026-11-24: Tuesday's box wants speed (Haste), and a jump-shoed runner skips the jump-only cast above. Only in a
-        // run no human leads: a human-led run's lobby seat and its runner's casts stay as they were.
-        if (day == GregorianCalendar.TUESDAY && !AgentOpqConductor.conducts(session)
+        // 2026-11-24: Tuesday's box wants speed (Haste), and a jump-shoed runner skips the jump-only cast above
+        // (2026-11-26, user: human-led runs too).
+        if (day == GregorianCalendar.TUESDAY
                 && propertyInt(agent, "statusStg3") == -1 && AgentOpqLobbyDay.needsHasteSpeed(agent)
                 && AgentPartyQuestHaste.castHaste(entry, agent)) {
             member.deferUntil(nowMs + ACTION_RETRY_MS);

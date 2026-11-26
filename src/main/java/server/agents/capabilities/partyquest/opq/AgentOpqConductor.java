@@ -72,9 +72,12 @@ final class AgentOpqConductor {
         for (AgentOpqDefinition.Room room : AgentOpqDefinition.Room.values()) {
             if (session.rooms().complete(room)) complete.add(room);
         }
+        int day = AgentOpqCoordinator.lobbyDay();
         List<AgentOpqConductorPlan.Companion> input = companions.stream()
                 .map(member -> new AgentOpqConductorPlan.Companion(member.characterId(), member.assignedRoom(),
-                        carrying(member), AgentOpqCoordinator.climbsLounge(member.characterId()))).toList();
+                        carrying(member), AgentOpqCoordinator.climbsLounge(member.characterId()),
+                        AgentOpqLobbyDay.reachesBox(AgentOpqCoordinator.character(member.characterId()), day)))
+                .toList();
         Set<AgentOpqDefinition.Room> climbRooms = AgentOpqCoordinator.lobbyWantsClimber(AgentOpqCoordinator.lobbyDay())
                 ? EnumSet.of(AgentOpqDefinition.Room.LOBBY, AgentOpqDefinition.Room.LOUNGE)
                 : EnumSet.of(AgentOpqDefinition.Room.LOUNGE);
