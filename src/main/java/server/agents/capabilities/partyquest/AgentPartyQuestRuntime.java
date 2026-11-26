@@ -519,6 +519,8 @@ public final class AgentPartyQuestRuntime {
         @Override public AgentActivityAdmissionResult requestEntry(
                 AgentRuntimeEntry entry, Character agent, String scenarioId,
                 int partySize, int maximumRuns, long nowMs) {
+            String refusal = AgentOpqLobbyAdmissionRuntime.dayRefusalNow(); // before the queue's own lines
+            if (!refusal.isEmpty()) return AgentActivityAdmissionResult.rejected(refusal);
             return AgentPartyQuestQueueRuntime.requestEntry(
                     AgentOpqLobbyProfile.profile(), entry, agent, scenarioId,
                     partySize, maximumRuns, nowMs, AgentOpqLobbyAdmissionRuntime::requestEntry);

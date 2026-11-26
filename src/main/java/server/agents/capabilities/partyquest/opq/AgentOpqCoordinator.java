@@ -779,6 +779,14 @@ final class AgentOpqCoordinator {
             member.deferUntil(nowMs + ACTION_RETRY_MS);
             return;
         }
+        // 2026-11-24: Tuesday's box wants speed (Haste), and a jump-shoed runner skips the jump-only cast above. Only in a
+        // run no human leads: a human-led run's lobby seat and its runner's casts stay as they were.
+        if (day == GregorianCalendar.TUESDAY && !AgentOpqConductor.conducts(session)
+                && propertyInt(agent, "statusStg3") == -1 && AgentOpqLobbyDay.needsHasteSpeed(agent)
+                && AgentPartyQuestHaste.castHaste(entry, agent)) {
+            member.deferUntil(nowMs + ACTION_RETRY_MS);
+            return;
+        }
         if (propertyInt(agent, "statusStg3") == 0 && agent.getId() == session.eventLeaderId()) {
             if (runEak(session, entry, agent, EakKind.LOBBY, 0)) member.deferUntil(nowMs + ACTION_RETRY_MS);
             return;
@@ -1032,7 +1040,7 @@ final class AgentOpqCoordinator {
 
     /** The server's day for the lobby's LP (Calendar.DAY_OF_WEEK; OrbisPQ.js sets the music player by Date.getDay()). */
     static int lobbyDay() {
-        return new GregorianCalendar().get(GregorianCalendar.DAY_OF_WEEK);
+        return AgentOpqLobbyDay.today();
     }
 
     /**

@@ -31,6 +31,16 @@ public final class CosmicPartyGateway implements PartyGateway {
     }
 
     @Override
+    public boolean changeAgentPartyLeader(Character leader, Character successor) {
+        net.server.world.Party party = leader == null ? null : leader.getParty();
+        if (party == null || successor == null || party.getLeaderId() != leader.getId()) return false;
+        net.server.world.PartyCharacter target = party.getMemberById(successor.getId());
+        if (target == null) return false;
+        leader.getWorldServer().updateParty(party.getId(), net.server.world.PartyOperation.CHANGE_LEADER, target);
+        return party.getLeaderId() == successor.getId();
+    }
+
+    @Override
     public boolean joinAgentParty(Character agent, int partyId) {
         return Party.joinParty(agent, partyId, true);
     }

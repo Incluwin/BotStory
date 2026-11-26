@@ -38,8 +38,20 @@ import static server.agents.capabilities.partyquest.opq.OpqGmFixture.CREW;
 class AgentOpqTestServicePartyProdTest {
     private final OpqGmFixture gm = new OpqGmFixture();
 
+    // A fixture start on a Wednesday is refused (AgentOpqLobbyDay), so these runs are pinned to a Thursday.
+    private final java.util.function.LongSupplier realClock = swapToThursday();
+
+    private static java.util.function.LongSupplier swapToThursday() {
+        java.util.function.LongSupplier before = AgentOpqLobbyDay.clock;
+        long thursday = java.time.ZonedDateTime.of(2026, 11, 26, 12, 0, 0, 0, java.time.ZoneId.systemDefault())
+                .toInstant().toEpochMilli();
+        AgentOpqLobbyDay.clock = () -> thursday;
+        return before;
+    }
+
     @AfterEach
     void tearDown() {
+        AgentOpqLobbyDay.clock = realClock;
         gm.close();
     }
 

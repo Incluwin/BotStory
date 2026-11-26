@@ -77,6 +77,8 @@ public final class AgentOpqTestService {
             if (!finished(own)) return List.of("Stop the current OPQ companion run first.");
             RUNS.remove(operator.getId(), own);
         }
+        String refusal = AgentOpqLobbyAdmissionRuntime.dayRefusalNow();
+        if (!refusal.isEmpty()) return List.of("OPQ test refused: " + refusal + ".");
         if (operator.getMapId() != AgentOpqDefinition.RECRUIT_MAP) return List.of("Stand at the OPQ entrance (200080101) first.");
         if (AgentPartyGatewayRuntime.party().snapshot(operator) != null) return List.of("Leave your current party before starting OPQ test.");
         if (RUNS.containsKey(operator.getId())) stop(operator, "replaced by a new OPQ test", nowMs);
@@ -320,6 +322,17 @@ public final class AgentOpqTestService {
     }
 
     private static void activate(Run run, long nowMs) {
+        // 2026-11-25: the party's leader runs the lobby, so on a day whose LP box wants a climber it is one that reaches it.
+        List<Character> agents = run.agents.stream().map(AgentOpqTestService::online)
+                .filter(java.util.Objects::nonNull).toList();
+        Character leader = AgentOpqLobbyAdmissionRuntime.leaderForHandOff("opq-test-" + run.operator.getId(),
+                online(run.leaderId), agents, AgentOpqLobbyDay.today(), agent -> true,
+                AgentPartyGatewayRuntime.party()::changeAgentPartyLeader);
+        if (leader == null) {
+            fail(run, "no fixture Agent reaches today's LP box");
+            return;
+        }
+        run.leaderId = leader.getId();
         AgentOpqSession session = new AgentOpqSession(
                 AgentOpqSession.Mode.TEST_OBSERVATION, run.seed, run.operator.getId(), nowMs);
         run.agents.forEach(id -> session.addMember(id, AgentOpqMemberState.MemberType.AGENT));
