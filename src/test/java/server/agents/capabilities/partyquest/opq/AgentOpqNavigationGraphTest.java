@@ -328,7 +328,7 @@ class AgentOpqNavigationGraphTest {
                 new Point(-307, -201), new Point(-54, -498));
     }
 
-    private static boolean reaches(AgentNavigationGraph graph, MapleMap map, Point from, Point to) {
+    static boolean reaches(AgentNavigationGraph graph, MapleMap map, Point from, Point to) {
         return graph.canReach(graph.findRegionId(map, from), graph.findRegionId(map, to));
     }
 
@@ -348,7 +348,7 @@ class AgentOpqNavigationGraphTest {
         return followCoordinatorTargets(mapId, start, speed, 100, phase, prepare, targetFor, done);
     }
 
-    private static Point followCoordinatorTargets(int mapId, Point start, int speed, int jump, int phase,
+    static Point followCoordinatorTargets(int mapId, Point start, int speed, int jump, int phase,
                                                   Consumer<AgentRuntimeEntry> prepare,
                                                   Function<Point, Point> targetFor, Predicate<Point> done) {
         MapleMap map = AgentNavigationMapLoader.loadMapGeometry(mapId);

@@ -590,7 +590,11 @@ final class AgentOpqCoordinator {
         if (session.rooms().complete(AgentOpqDefinition.Room.STORAGE)) {
             assignRoom(session, others.get(1), AgentOpqDefinition.Room.LOUNGE, AgentOpqMemberState.Role.LOUNGE_RUNNER, nowMs);
         }
-        if (session.rooms().complete(AgentOpqDefinition.Room.LOBBY)) {
+        // 2026-11-25 (headless A3T): re-picked for the walkway while it climbed the way up, the leader stood in a room it
+        // was no longer given and the run timed out. It keeps the call it is on until that room is complete.
+        AgentOpqDefinition.Room leaderCall = leader.role() == AgentOpqMemberState.Role.LEADER ? leader.assignedRoom() : null;
+        boolean leaderOnACall = leaderCall != null && !session.rooms().complete(leaderCall);
+        if (session.rooms().complete(AgentOpqDefinition.Room.LOBBY) && !leaderOnACall) {
             int walkwayFragments = partyItemCount(session, AgentOpqDefinition.WALKWAY_FRAGMENT);
             int loungeFragments = partyItemCount(session, AgentOpqDefinition.LOUNGE_FRAGMENT);
             boolean wayRunnerAtTop = session.members().stream()
