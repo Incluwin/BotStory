@@ -252,6 +252,25 @@ class CitizenJumpQuestsTest {
     }
 
     @Test
+    void aSessionThatEndedAndLoggedInAgainDropsTheOldSessionsAttempt() {
+        engine.stages = twoStages(new Point(-900, 120), new Point(-1593, -1586));
+        mapId = 100000202;
+        position.setLocation(-2108, 236);
+        assertTrue(arrive(JumpQuestCourses.PWR, 0L));
+        jq.tick(10_000L);
+        assertTrue(jq.holds(session));
+        // live 2026-11-26: "session over" six seconds into the road, and the same citizen online again in that sweep
+        sessions.put(ID, new CitizenSession(session.citizen, 20_000L, 24 * 3_600_000L, false));
+        jq.tick(20_000L);
+        assertFalse(jq.holds(session), "the attempt belongs to the session that logged off");
+        int steps = engine.calls.size();
+        jq.tick(config.JQ_ATTEMPT_MAX_MS);
+        assertEquals(steps, engine.calls.size(), "the logged-off character is not moved again");
+        assertFalse(said.contains("jq.giveup"));
+        assertFalse(asked.contains("replan"), "and never planned onto another map: " + asked);
+    }
+
+    @Test
     void aLoginThatNeverRegistersDropsTheAttempt() {
         engine.stages = twoStages(new Point(-900, 120), new Point(-1593, -1586));
         mapId = 100000202;

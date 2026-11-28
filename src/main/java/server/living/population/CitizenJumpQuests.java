@@ -333,8 +333,13 @@ public final class CitizenJumpQuests {
     private void step(Attempt attempt, long nowMs) {
         CitizenSession session = attempt.session;
         Character agent = session.agent();
-        boolean registered = population.presence().session(session.characterId) != null;
-        if (agent == null || !registered && (attempt.registered || nowMs - attempt.startedAtMs >= LOGIN_REGISTER_MS)) {
+        CitizenSession live = population.presence().session(session.characterId);
+        boolean registered = live != null;
+        // a session that ended and logged in again before this tick: the attempt would go on moving the character that
+        // logged off (live 2026-11-26: it was planned back onto a map after its give-up and stayed there with no client)
+        boolean replaced = registered && live != session;
+        if (agent == null || replaced
+                || !registered && (attempt.registered || nowMs - attempt.startedAtMs >= LOGIN_REGISTER_MS)) {
             attempts.remove(session.characterId);
             engine.clearNoise(session);
             return;

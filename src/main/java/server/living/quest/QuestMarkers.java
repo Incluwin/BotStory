@@ -70,7 +70,7 @@ public final class QuestMarkers {
                 continue;
             }
             for (Character viewer : map.getAllPlayers()) {
-                if (AgentPresence.isAgent(viewer)) {
+                if (!watching(viewer)) {
                     continue;
                 }
                 String path = pathOf(marker(viewer, session.persona, now));
@@ -108,7 +108,7 @@ public final class QuestMarkers {
                 continue;
             }
             for (Character viewer : map.getAllPlayers()) {
-                if (AgentPresence.isAgent(viewer) || marker(viewer, session.persona, now) == Marker.NONE) {
+                if (!watching(viewer) || marker(viewer, session.persona, now) == Marker.NONE) {
                     continue;
                 }
                 live.add(key(viewer.getId(), agent.getId()));
@@ -174,6 +174,14 @@ public final class QuestMarkers {
             cache.remove(chr.getId());
             hitboxes.remove(chr.getId());
         }
+    }
+
+    /**
+     * A player with a client to draw for: not an Agent, and not a character whose client is gone (one that logged out
+     * and was put back on a map; live 2026-11-26 one such viewer failed both pulses on every run).
+     */
+    private static boolean watching(Character viewer) {
+        return viewer.getClient() != null && !AgentPresence.isAgent(viewer);
     }
 
     private void place(Character viewer, Character agent, MapleMap map, int npcId) {
