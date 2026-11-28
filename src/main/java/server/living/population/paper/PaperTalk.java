@@ -35,7 +35,7 @@ public final class PaperTalk {
     private final PersonMemories memories;
     private final Map<String, Long> saidAt = new ConcurrentHashMap<>();
     private final Set<String> named = ConcurrentHashMap.newKeySet();
-    private volatile int week = Integer.MIN_VALUE;
+    private volatile PaperIssue current;
 
     /**
      * {@code town}: whether a map id is a town; {@code mapPlayers}: the characters on a session's map; {@code speak}:
@@ -60,8 +60,8 @@ public final class PaperTalk {
             return false;
         }
         PaperIssue issue = fresh.get();
-        if (week != issue.weekOf()) { // a new issue: last week's hours and names are done with
-            week = issue.weekOf();
+        if (!issue.equals(current)) { // a new issue, or the week's issue composed again: the old hours and names are done with
+            current = issue;
             saidAt.clear();
             named.clear();
         }
