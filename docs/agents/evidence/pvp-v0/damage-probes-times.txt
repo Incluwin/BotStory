@@ -1,0 +1,8 @@
+19:31:02.954 !pvp probe self -4
+19:31:11.029 !pvp probe self -3
+19:31:18.736 !pvp probe self -2
+19:31:26.695 !pvp probe self -1 100100
+19:31:34.707 !pvp probe remote IceCookie -4
+19:31:42.506 !pvp probe remote IceCookie -3
+19:31:50.231 !pvp probe remote IceCookie -2
+19:31:58.177 !pvp probe remote IceCookie -1 100100
