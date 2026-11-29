@@ -9,6 +9,8 @@ import java.util.concurrent.TimeUnit;
 public final class SpawnTimeOverridePolicy {
     private static final int ELLIN_PQ_FIRST_MAP = 930_000_000;
     private static final int ELLIN_PQ_LAST_MAP = 930_000_800;
+    private static final int ORBIS_PQ_FIRST_MAP = 920_010_000;
+    private static final int ORBIS_PQ_LAST_MAP = 920_011_300;
 
     private SpawnTimeOverridePolicy() {
     }
@@ -32,6 +34,13 @@ public final class SpawnTimeOverridePolicy {
         // four-step spine, one-shot randomized boxes, and the boss altar. Applying
         // the global override resets those mechanics and makes the instance loop.
         if (mapId >= ELLIN_PQ_FIRST_MAP && mapId <= ELLIN_PQ_LAST_MAP
+                && sourceMilliseconds == 0) {
+            return 0;
+        }
+        // OPQ likewise: a statue scar that has taken its piece must keep it. With the override each scar was
+        // emptied ten seconds after its piece, so the six never stood together and the statue could not be
+        // restored, by players or Agents (2026-11-29).
+        if (mapId >= ORBIS_PQ_FIRST_MAP && mapId <= ORBIS_PQ_LAST_MAP
                 && sourceMilliseconds == 0) {
             return 0;
         }
