@@ -1009,6 +1009,10 @@ final class AgentOpqCoordinator {
             if (!box.isEmpty()) hitNearestLegalReactor(entry, agent, member, box, nowMs);
             return;
         }
+        Character leverSetter = wayUpLeverSetter(session, agent);
+        if (leverSetter != null) {
+            checkWayUpLeversAtEak(session, entry, agent, member, leverSetter, nowMs); return;
+        }
         if (agent.getPosition().y > -4_900) {
             tickWayUpPortalDiscovery(session, entry, agent, member, nowMs); return;
         }
@@ -1017,7 +1021,72 @@ final class AgentOpqCoordinator {
             AgentOpqConductor.setLevers(session, entry, agent, member, nowMs);
         } else if (agent.getId() == session.eventLeaderId()) {
             configureWayUpLevers(session, entry, agent, member, nowMs);
-        } else ACTIONS.stop(entry);
+        } else {
+            // an all-Agent run: this runner sets the pair and the leader checks it at Eak (wayUpLeverSetter)
+            Reactor lever = wayUpLeverToFlip(agent, session.wayUpLeverAttempt());
+            if (lever != null) hitNearestLegalReactor(entry, agent, member, List.of(lever), nowMs);
+            else ACTIONS.stop(entry);
+        }
+    }
+
+    /**
+     * In an all-Agent run, the way-up runner standing at the levers when {@code agent} is the leader; null otherwise.
+     * The levers are at the top (y -4980 and up) and Eak, who checks them, at (-217, -1625) below the first door row.
+     * A leader that did both set a pair, left the top for Eak, and was sent back up the doors as soon as it was below
+     * y -4900: it went round for the rest of the run and never spoke to him (2026-11-25 headless, both runs). With a
+     * runner at the top the leader stays at Eak and the runner sets the pairs, as a human leader's run does.
+     */
+    private static Character wayUpLeverSetter(AgentOpqSession session, Character agent) {
+        if (agent.getId() != session.eventLeaderId() || AgentOpqConductor.conducts(session)) return null;
+        for (AgentOpqMemberState other : session.members()) {
+            if (other.characterId() == agent.getId() || other.assignedRoom() != AgentOpqDefinition.Room.ON_WAY_UP) continue;
+            Character runner = character(other.characterId());
+            if (runner != null && runner.getMapId() == AgentOpqDefinition.ON_WAY_UP_MAP
+                    && runner.getPosition().y < -4_900) return runner;
+        }
+        return null;
+    }
+
+    /** The leader of an all-Agent run at Eak: it talks to him each time the runner's levers stand as the next pair. */
+    private static void checkWayUpLeversAtEak(AgentOpqSession session, AgentRuntimeEntry entry, Character leader,
+                                              AgentOpqMemberState member, Character setter, long nowMs) {
+        if (leader.getPosition().y > -1_590) { // below the long rope's top, whose platform is Eak's
+            navigateWayUpInitialAscent(entry, leader, member);
+            return;
+        }
+        int attempt = session.wayUpLeverAttempt();
+        if (!wayUpLeversSet(setter, attempt)) {
+            moveTo(entry, leader, ACTIONS.npcPosition(leader, AgentOpqDefinition.EAK_NPC), NPC_RADIUS);
+            return;
+        }
+        if (runEak(session, entry, leader, EakKind.WAY_UP, attempt + 1)) session.advanceWayUpLeverAttempt(nowMs);
+    }
+
+    /** The two levers (0-4, by reactor name) of way-up attempt {@code attempt}: 01, 02, 03, 04, 12, ... 34. */
+    static int[] wayUpLeverPair(int attempt) {
+        int cursor = 0;
+        for (int a = 0; a < 5; a++) for (int b = a + 1; b < 5; b++) if (cursor++ == attempt) return new int[]{a, b};
+        return new int[]{0, 1};
+    }
+
+    private static List<Reactor> wayUpLevers(Character viewer) {
+        return activeReactors(viewer).stream()
+                .filter(r -> r.getId() == 2_008_007).sorted(Comparator.comparing(Reactor::getName)).toList();
+    }
+
+    /** The first lever that does not stand as attempt {@code attempt}'s pair wants; null when every lever seen does. */
+    private static Reactor wayUpLeverToFlip(Character viewer, int attempt) {
+        int[] pair = wayUpLeverPair(attempt);
+        List<Reactor> levers = wayUpLevers(viewer);
+        for (int i = 0; i < levers.size(); i++) {
+            if ((levers.get(i).getState() > 0) != (i == pair[0] || i == pair[1])) return levers.get(i);
+        }
+        return null;
+    }
+
+    /** All five levers stand as attempt {@code attempt}'s pair wants. */
+    private static boolean wayUpLeversSet(Character viewer, int attempt) {
+        return wayUpLevers(viewer).size() == 5 && wayUpLeverToFlip(viewer, attempt) == null;
     }
 
     private static void tickWayUpPortalDiscovery(AgentOpqSession session, AgentRuntimeEntry entry,
@@ -1094,17 +1163,9 @@ final class AgentOpqCoordinator {
     private static void configureWayUpLevers(AgentOpqSession session, AgentRuntimeEntry entry,
                                              Character leader, AgentOpqMemberState member, long nowMs) {
         int attempt = session.wayUpLeverAttempt();
-        int first = 0, second = 1, cursor = 0;
-        outer: for (int a = 0; a < 5; a++) for (int b = a + 1; b < 5; b++) {
-            if (cursor++ == attempt) { first = a; second = b; break outer; }
-        }
-        List<Reactor> levers = activeReactors(leader).stream()
-                .filter(r -> r.getId() == 2_008_007).sorted(Comparator.comparing(Reactor::getName)).toList();
-        for (int i = 0; i < levers.size(); i++) {
-            boolean desired = i == first || i == second;
-            if ((levers.get(i).getState() > 0) != desired) {
-                hitNearestLegalReactor(entry, leader, member, List.of(levers.get(i)), nowMs); return;
-            }
+        Reactor lever = wayUpLeverToFlip(leader, attempt);
+        if (lever != null) {
+            hitNearestLegalReactor(entry, leader, member, List.of(lever), nowMs); return;
         }
         if (runEak(session, entry, leader, EakKind.WAY_UP, attempt + 1)) session.advanceWayUpLeverAttempt(nowMs);
     }

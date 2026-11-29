@@ -14,17 +14,23 @@ import server.agents.capabilities.navigation.AgentNavigationGraphService;
 import server.agents.capabilities.navigation.AgentNavigationMapLoader;
 import server.agents.capabilities.partyquest.AgentPartyQuestHaste;
 import server.maps.MapleMap;
+import server.maps.Reactor;
 
 import java.awt.Point;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -162,6 +168,7 @@ class AgentOpqStockLayoutTest {
         when(hal.getMapId()).thenReturn(AgentOpqDefinition.ON_WAY_UP_MAP); // the way-up runner, at the top
         when(hal.getPosition()).thenReturn(new Point(-45, -5_061));
         when(run.actions.portalPosition(any(), org.mockito.ArgumentMatchers.anyInt())).thenReturn(new Point(0, -3_300));
+        when(run.actions.npcPosition(lead, AgentOpqDefinition.EAK_NPC)).thenReturn(EAK);
         when(mira.getItemQuantity(AgentOpqDefinition.WALKWAY_FRAGMENT, false)).thenReturn(29);
         AgentOpqCoordinator.tickSession(session, 3_000L); // the way-up runner is at the top: the leader's call
         assertEquals(AgentOpqDefinition.Room.ON_WAY_UP, session.member(lead.getId()).assignedRoom());
@@ -169,6 +176,101 @@ class AgentOpqStockLayoutTest {
         AgentOpqCoordinator.tickSession(session, 3_200L);
         AgentOpqCoordinator.tickMember(session, run.entries.get(lead.getId()), lead, 3_500L);
         return session;
+    }
+
+    // 2026-11-25 headless (B1T, B2U): every other room was done by minute 14, the way up never. Its runner stood at the
+    // levers; the leader, who alone both set a pair and went down to Eak, was sent back up the doors as soon as it was
+    // below the top, for eleven minutes, and never spoke to him. Now the runner sets the pairs and the leader stays at Eak.
+
+    @Test
+    void withTheRunnerAtTheLeversTheLeaderGoesToEakNotThroughTheDoors() {
+        AgentOpqSession session = leaderAndRunnerOnTheWayUp(new Point(96, -3_229));
+        AgentOpqCoordinator.tickMember(session, run.entries.get(lead.getId()), lead, 3_500L);
+        verify(run.actions).navigate(any(), eq(EAK), eq(true));
+        verify(run.partyQuest, never()).enterPortal(any(), anyInt());
+        verify(run.partyQuest, never()).runNpc(lead, AgentOpqDefinition.EAK_NPC);
+    }
+
+    @Test
+    void belowTheLongRopeTheLeaderClimbsToEaksPlatformFirst() {
+        AgentOpqSession session = leaderAndRunnerOnTheWayUp(new Point(-33, -502));
+        AgentOpqCoordinator.tickMember(session, run.entries.get(lead.getId()), lead, 3_500L);
+        verify(run.actions).navigate(any(), eq(new Point(-176, -551)), eq(true));
+    }
+
+    @Test
+    void theLeaderTalksToEakOnlyWhenThePairIsSetAndThenTheNextPairIsWanted() {
+        AgentOpqSession session = leaderAndRunnerOnTheWayUp(EAK);
+        List<Reactor> levers = new ArrayList<>(levers(true, false, false, false, false));
+        when(run.actions.reactors(hal)).thenReturn(levers);
+        when(run.partyQuest.runNpc(lead, AgentOpqDefinition.EAK_NPC)).thenReturn(true);
+
+        AgentOpqCoordinator.tickMember(session, run.entries.get(lead.getId()), lead, 3_500L);
+        verify(run.partyQuest, never()).runNpc(lead, AgentOpqDefinition.EAK_NPC);
+        assertEquals(0, session.wayUpLeverAttempt());
+
+        levers.clear();
+        levers.addAll(levers(true, true, false, false, false)); // attempt 0: levers 1 and 2
+        AgentOpqCoordinator.tickMember(session, run.entries.get(lead.getId()), lead, 5_000L);
+        verify(run.partyQuest).runNpc(lead, AgentOpqDefinition.EAK_NPC);
+        assertEquals(1, session.wayUpLeverAttempt(), "he said no: the runner sets levers 1 and 3 next");
+
+        AgentOpqCoordinator.tickMember(session, run.entries.get(lead.getId()), lead, 6_500L);
+        verify(run.partyQuest).runNpc(lead, AgentOpqDefinition.EAK_NPC); // not again until that pair stands
+    }
+
+    @Test
+    void theRunnerAtTheTopSetsTheAttemptsPair() {
+        assertEquals(List.of(0, 1), pair(0));
+        assertEquals(List.of(0, 2), pair(1));
+        assertEquals(List.of(1, 2), pair(4));
+        assertEquals(List.of(3, 4), pair(9));
+        AgentOpqSession session = leaderAndRunnerOnTheWayUp(EAK);
+        List<Reactor> levers = levers(true, false, false, false, false);
+        when(run.actions.reactors(hal)).thenReturn(levers);
+        AgentOpqCoordinator.tickMember(session, run.entries.get(hal.getId()), hal, 3_500L);
+        assertEquals(levers.get(1).getObjectId(), session.member(hal.getId()).committedReactorObjectId(),
+                "lever 2 is the one that does not stand as levers 1 and 2 pushed");
+    }
+
+    private static final Point EAK = new Point(-217, -1_625);
+
+    private static List<Integer> pair(int attempt) {
+        int[] pair = AgentOpqCoordinator.wayUpLeverPair(attempt);
+        return List.of(pair[0], pair[1]);
+    }
+
+    /** The leader at {@code leaderAt} on the way up, given that room because its runner (Hal) stands at the levers. */
+    private AgentOpqSession leaderAndRunnerOnTheWayUp(Point leaderAt) {
+        when(run.map.getItems()).thenReturn(List.of());
+        AgentOpqSession session = pastSealed();
+        session.rooms().claim(AgentOpqDefinition.Room.LOBBY, lead.getId(), 2_600L);
+        session.rooms().advance(AgentOpqDefinition.Room.LOBBY, lead.getId(), AgentOpqRoomLedger.State.COMPLETE, 2_600L);
+        when(lead.getMapId()).thenReturn(AgentOpqDefinition.ON_WAY_UP_MAP);
+        when(lead.getPosition()).thenReturn(leaderAt);
+        when(hal.getMapId()).thenReturn(AgentOpqDefinition.ON_WAY_UP_MAP);
+        when(hal.getPosition()).thenReturn(new Point(-45, -5_061));
+        when(run.actions.npcPosition(lead, AgentOpqDefinition.EAK_NPC)).thenReturn(EAK);
+        AgentOpqCoordinator.tickSession(session, 3_000L);
+        assertEquals(AgentOpqDefinition.Room.ON_WAY_UP, session.member(lead.getId()).assignedRoom());
+        return session;
+    }
+
+    private List<Reactor> levers(boolean... pushed) {
+        List<Reactor> levers = new ArrayList<>();
+        for (int i = 0; i < pushed.length; i++) {
+            Reactor lever = mock(Reactor.class);
+            when(lever.getId()).thenReturn(2_008_007);
+            when(lever.getObjectId()).thenReturn(500 + i);
+            when(lever.getName()).thenReturn(String.valueOf(i + 1));
+            when(lever.isAlive()).thenReturn(true);
+            when(lever.isActive()).thenReturn(true);
+            when(lever.getState()).thenReturn((byte) (pushed[i] ? 1 : 0));
+            when(lever.getPosition()).thenReturn(new Point(-283 + 100 * i, -4_980));
+            when(lever.getMap()).thenReturn(run.map);
+            levers.add(lever);
+        }
+        return levers;
     }
 
     @Test
