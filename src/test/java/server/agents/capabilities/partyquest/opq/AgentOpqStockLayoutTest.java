@@ -273,6 +273,57 @@ class AgentOpqStockLayoutTest {
         return levers;
     }
 
+    // 2026-11-29 headless (C3): Papa Pixie fell, the leader dropped the Even Stranger Seed at the root pot and the
+    // party stood there for twenty minutes. The pot takes the seed and then wants four hits before it gives the Root.
+
+    @Test
+    void theSeederHitsThePlantedPotUntilTheStageCloses() {
+        Reactor pot = rootPot(1);
+        AgentOpqSession session = leaderAtTheRootPot(pot, "-1");
+        AgentOpqCoordinator.tickMember(session, run.entries.get(lead.getId()), lead, 3_500L);
+        assertEquals(pot.getObjectId(), session.member(lead.getId()).committedReactorObjectId());
+    }
+
+    @Test
+    void anEmptyPotIsNotHit() {
+        AgentOpqSession session = leaderAtTheRootPot(rootPot(0), "-1");
+        AgentOpqCoordinator.tickMember(session, run.entries.get(lead.getId()), lead, 3_500L);
+        assertEquals(0, session.member(lead.getId()).committedReactorObjectId());
+    }
+
+    @Test
+    void thePotIsLeftAloneOnceTheRootHasDropped() {
+        AgentOpqSession session = leaderAtTheRootPot(rootPot(5), "1");
+        AgentOpqCoordinator.tickMember(session, run.entries.get(lead.getId()), lead, 3_500L);
+        assertEquals(0, session.member(lead.getId()).committedReactorObjectId());
+    }
+
+    private Reactor rootPot(int state) {
+        Reactor pot = mock(Reactor.class);
+        when(pot.getId()).thenReturn(AgentOpqCoordinator.ROOT_POT_REACTOR);
+        when(pot.getObjectId()).thenReturn(700);
+        when(pot.isAlive()).thenReturn(true);
+        when(pot.isActive()).thenReturn(true);
+        when(pot.getState()).thenReturn((byte) state);
+        when(pot.getPosition()).thenReturn(new Point(-755, 19));
+        when(pot.getMap()).thenReturn(run.map);
+        return pot;
+    }
+
+    /** The garden after Papa Pixie: the leader, its seeder, stands at the root pot holding nothing. */
+    private AgentOpqSession leaderAtTheRootPot(Reactor pot, String stageSeven) {
+        when(run.map.getItems()).thenReturn(List.of());
+        AgentOpqSession session = run.session(AgentOpqSession.Mode.AUTONOMOUS, false,
+                AgentOpqSession.Phase.GARDEN, lead, mira, kes, pel, hal, ivy);
+        when(lead.getMapId()).thenReturn(AgentOpqDefinition.GARDEN_MAP);
+        when(lead.getPosition()).thenReturn(new Point(-755, 28));
+        when(run.actions.reactors(lead)).thenReturn(List.of(pot));
+        when(run.partyQuest.property(lead, "statusStg7")).thenReturn(stageSeven);
+        AgentOpqCoordinator.tickSession(session, 3_000L);
+        assertEquals(AgentOpqMemberState.Role.GARDEN_SEEDER, session.member(lead.getId()).role());
+        return session;
+    }
+
     @Test
     void aDeathInAStockRunIsLogged() {
         AgentOpqSession session = pastSealed();

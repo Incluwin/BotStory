@@ -93,6 +93,7 @@ final class AgentOpqCoordinator {
     private static final Map<Integer, Point> WAY_UP_SECTION_ROPE_TOPS = Map.of(
             4, new Point(-178, -2810), 8, new Point(98, -3569), 12, new Point(-179, -4350));
     private static final Point ROOT_POT = new Point(-755, 19);
+    static final int ROOT_POT_REACTOR = 2_002_003;
     static final Point MINERVA_BASE = new Point(-48, -916);
 
     /** The walkway's statue fragments Eak takes from the leader's bag (2013001.js). */
@@ -1294,6 +1295,14 @@ final class AgentOpqCoordinator {
             }
             if (agent.getItemQuantity(AgentOpqDefinition.EVEN_STRANGER_SEED, false) > 0) {
                 dropAt(entry, agent, AgentOpqDefinition.EVEN_STRANGER_SEED, ROOT_POT, nowMs, member); return;
+            }
+            // 2026-11-29 headless: the pot (2002003) takes the seed and then wants hits: its states 1 to 5 are hit
+            // events, and only the last drops the Root of Life and closes the stage (2002003.js). Nobody hit it, and the
+            // party stood at the pot until the event's clock ran out.
+            Reactor planted = propertyInt(agent, "statusStg7") == 1 ? null : activeReactors(agent).stream()
+                    .filter(r -> r.getId() == ROOT_POT_REACTOR && r.getState() >= 1).findFirst().orElse(null);
+            if (planted != null) {
+                hitNearestLegalReactor(entry, agent, member, List.of(planted), nowMs); return;
             }
             if (!session.papaPixieDefeated()
                     && agent.getItemQuantity(AgentOpqDefinition.TRANSPARENT_TRIGGER, false) > 0) {
