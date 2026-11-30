@@ -1745,9 +1745,10 @@ population:
     # Players are named (decision D2). Out every PAPER_DAY at PAPER_HOUR:00 server time; a server down at that hour
     # issues it when it comes back the same day. On issue day citizens in towns mention the top three headlines
     # (each at most once per town map per hour) and a player logging in gets one note that the paper is out. false =
-    # the kill switch: no stories filed, no issue, no pages, no talk and no retention sweep. Off until its live checks.
+    # the kill switch: no stories filed, no issue, no pages, no talk and no retention sweep. On since 2026-11-30 (live
+    # checks P1-P4 pass; user: "Yes, turn on paper"); the first issue is the next PAPER_DAY's.
     # Technical: paper.PaperDesk rides the 60 s social lane; stories are paper.item rows of living_event_log (PaperDesk.file), the issue one living_paper row per week_of (unique, so a restart composes it once).
-    PAPER_ENABLED: false
+    PAPER_ENABLED: true
     # Technical: a java.time.DayOfWeek name; with PAPER_HOUR the issue time in the server's zone, as pvp.TOURNAMENT_DAY and TOURNAMENT_HOUR place the tournament, and the issue covers the 7 days before it.
     PAPER_DAY: SUNDAY
     # Technical: 0..23; the default (Sunday 00:00) is four hours after the Saturday 20:00 tournament, so its champions make the issue. An issue more than 24 h late is skipped for the week.
