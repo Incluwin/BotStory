@@ -1271,13 +1271,10 @@ final class AgentOpqCoordinator {
             List<Integer> lootPriority = List.of(AgentOpqDefinition.ROOT_OF_LIFE,
                     AgentOpqDefinition.EVEN_STRANGER_SEED, AgentOpqDefinition.TRANSPARENT_TRIGGER,
                     AgentOpqDefinition.STRANGE_SEED);
-            if (AgentOpqConductor.conducts(session)) {
-                AgentOpqConductedGarden.reserveSeeds(session, agent, nowMs);
-            } else {
-                for (int item : lootPriority) {
-                    reserve(session, item, agent, AgentOpqDefinition.GARDEN_MAP, nowMs);
-                }
-            }
+            // 2026-11-30 headless (C6 run 3): the stock seeder's reservation went PICKED_UP at its first seed and was never
+            // released, so it could loot no other; when its one or two seeds grew plain Nependeaths the rest lay until they
+            // expired and the party stood still. Both kinds of run now release a kind the seeder holds none of.
+            AgentOpqConductedGarden.reserveSeeds(session, agent, nowMs);
             for (int item : lootPriority) {
                 if (collectReservedDrop(session, entry, agent, Set.of(item), nowMs)) return;
             }

@@ -324,6 +324,29 @@ class AgentOpqStockLayoutTest {
         return session;
     }
 
+    // 2026-11-30 headless (C6 run 3): the leader looted two Strange Seeds, planted them, and nine more lay on the floor
+    // until they expired, because its reservation stayed PICKED_UP.
+
+    @Test
+    void theSeederMayLootAgainOnceItsSeedsArePlanted() {
+        AgentOpqSession session = leaderAtTheRootPot(rootPot(0), "-1");
+        session.loot().reserve(AgentOpqDefinition.STRANGE_SEED, lead.getId(), AgentOpqDefinition.GARDEN_MAP, 3_050L);
+        assertTrue(session.loot().pickedUp(AgentOpqDefinition.STRANGE_SEED, lead.getId(), 3_100L));
+        AgentOpqCoordinator.tickMember(session, run.entries.get(lead.getId()), lead, 3_500L);
+        assertTrue(session.loot().canLoot(AgentOpqDefinition.STRANGE_SEED, lead.getId(), AgentOpqDefinition.GARDEN_MAP));
+    }
+
+    @Test
+    void aSeedInTheBagKeepsItsCustody() {
+        AgentOpqSession session = leaderAtTheRootPot(rootPot(0), "-1");
+        session.loot().reserve(AgentOpqDefinition.STRANGE_SEED, lead.getId(), AgentOpqDefinition.GARDEN_MAP, 3_050L);
+        assertTrue(session.loot().pickedUp(AgentOpqDefinition.STRANGE_SEED, lead.getId(), 3_100L));
+        when(lead.getItemQuantity(AgentOpqDefinition.STRANGE_SEED, false)).thenReturn(1);
+        AgentOpqCoordinator.tickMember(session, run.entries.get(lead.getId()), lead, 3_500L);
+        assertEquals(AgentOpqLootLedger.State.PICKED_UP,
+                session.loot().reservation(AgentOpqDefinition.STRANGE_SEED).state());
+    }
+
     @Test
     void aDeathInAStockRunIsLogged() {
         AgentOpqSession session = pastSealed();
