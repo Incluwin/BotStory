@@ -118,6 +118,11 @@ public final class AgentOpqSessionRegistry {
     public static boolean canLootExclusive(Character character, MapItem drop) {
         if (character == null || drop == null) return false;
         int itemId = drop.getItemId();
+        // 2026-12-01 headless (C8 run 1): a pot takes a planted seed about five seconds after it lands. Once the seeder
+        // could loot again it picked its own seed back up within a second and dropped it again, 1,385 times.
+        if (drop.isPlayerDrop() && drop.getOwnerId() == character.getId()
+                && (itemId == AgentOpqDefinition.STRANGE_SEED || itemId == AgentOpqDefinition.EVEN_STRANGER_SEED
+                || itemId == AgentOpqDefinition.TRANSPARENT_TRIGGER)) return false;
         AgentOpqSession session = forMember(character.getId());
         if (session != null && drop.isPlayerDrop() && AgentOpqConductor.conducts(session)
                 && session.eventInstance() != null && character.getEventInstance() == session.eventInstance()) {

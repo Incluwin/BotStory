@@ -13,6 +13,7 @@ import server.agents.capabilities.navigation.AgentNavigationGraph;
 import server.agents.capabilities.navigation.AgentNavigationGraphService;
 import server.agents.capabilities.navigation.AgentNavigationMapLoader;
 import server.agents.capabilities.partyquest.AgentPartyQuestHaste;
+import server.maps.MapItem;
 import server.maps.MapleMap;
 import server.maps.Reactor;
 
@@ -345,6 +346,24 @@ class AgentOpqStockLayoutTest {
         AgentOpqCoordinator.tickMember(session, run.entries.get(lead.getId()), lead, 3_500L);
         assertEquals(AgentOpqLootLedger.State.PICKED_UP,
                 session.loot().reservation(AgentOpqDefinition.STRANGE_SEED).state());
+    }
+
+    // 2026-12-01 headless (C8 run 1): with the custody released, the seeder looted its own planted seed back before the
+    // pot could take it, and dropped it again, for 24 minutes.
+
+    @Test
+    void theSeederLeavesItsOwnPlantedSeedForThePot() {
+        AgentOpqSession session = leaderAtTheRootPot(rootPot(0), "-1");
+        AgentOpqCoordinator.tickMember(session, run.entries.get(lead.getId()), lead, 3_500L);
+        int leadId = lead.getId();
+        MapItem planted = mock(MapItem.class);
+        when(planted.getItemId()).thenReturn(AgentOpqDefinition.STRANGE_SEED);
+        when(planted.isPlayerDrop()).thenReturn(true);
+        when(planted.getOwnerId()).thenReturn(leadId);
+        MapItem fallen = mock(MapItem.class);
+        when(fallen.getItemId()).thenReturn(AgentOpqDefinition.STRANGE_SEED);
+        assertTrue(AgentOpqSessionRegistry.canLootExclusive(lead, fallen), "a monster's seed");
+        assertFalse(AgentOpqSessionRegistry.canLootExclusive(lead, planted));
     }
 
     @Test
