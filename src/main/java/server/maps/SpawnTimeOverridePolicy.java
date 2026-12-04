@@ -11,6 +11,8 @@ public final class SpawnTimeOverridePolicy {
     private static final int ELLIN_PQ_LAST_MAP = 930_000_800;
     private static final int ORBIS_PQ_FIRST_MAP = 920_010_000;
     private static final int ORBIS_PQ_LAST_MAP = 920_011_300;
+    private static final int SHARENIAN_FIRST_MAP = 990_000_000;
+    private static final int SHARENIAN_LAST_MAP = 990_001_101;
 
     private SpawnTimeOverridePolicy() {
     }
@@ -41,6 +43,13 @@ public final class SpawnTimeOverridePolicy {
         // emptied ten seconds after its piece, so the six never stood together and the statue could not be
         // restored, by players or Agents (2026-11-29).
         if (mapId >= ORBIS_PQ_FIRST_MAP && mapId <= ORBIS_PQ_LAST_MAP
+                && sourceMilliseconds == 0) {
+            return 0;
+        }
+        // Sharenian (guild quest) too: its gate portals let a player through only while the gate reactor stands open
+        // (kinggate, metalgate, stonegate, statuegate, watergate, secretgate1-3: reactorTime 0, state 1 in the portal
+        // scripts). Found by reading the map data and scripts on 2026-12-04; not seen in a run.
+        if (mapId >= SHARENIAN_FIRST_MAP && mapId <= SHARENIAN_LAST_MAP
                 && sourceMilliseconds == 0) {
             return 0;
         }

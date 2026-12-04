@@ -53,4 +53,12 @@ class SpawnTimeOverridePolicyTest {
         assertEquals(0,
                 SpawnTimeOverridePolicy.reactorRespawnMilliseconds(920_011_300, 0));
     }
+
+    @Test
+    void sharenianPreservesItsGateReactors() {
+        // 2026-12-04 map-data scan: the guild quest's gates are reactorTime 0 and their portals read state 1.
+        assertEquals(0, SpawnTimeOverridePolicy.reactorRespawnMilliseconds(990_000_400, 0)); // stonegate
+        assertEquals(0, SpawnTimeOverridePolicy.reactorRespawnMilliseconds(990_000_800, 0)); // kinggate
+        assertEquals(0, SpawnTimeOverridePolicy.reactorRespawnMilliseconds(990_001_101, 0));
+    }
 }
