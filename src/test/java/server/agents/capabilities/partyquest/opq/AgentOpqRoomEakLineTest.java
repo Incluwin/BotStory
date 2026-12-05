@@ -1,5 +1,7 @@
 package server.agents.capabilities.partyquest.opq;
 
+import static org.mockito.ArgumentMatchers.anyShort;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -185,6 +187,7 @@ class AgentOpqRoomEakLineTest {
         int piece = AgentOpqDefinition.STATUE_PIECES.get(0); // the walkway piece goes on scar4
         when(mira.getItemQuantity(piece, false)).thenReturn(1);
         when(mira.getPosition()).thenReturn(new Point(AgentOpqDefinition.STATUE_SCAR_DROP.get("scar4")));
+        when(run.actions.grounded(mira)).thenReturn(true);
         Item held = mock(Item.class);
         when(held.getQuantity()).thenReturn((short) 1);
         when(held.getPosition()).thenReturn((short) 3);
@@ -205,6 +208,36 @@ class AgentOpqRoomEakLineTest {
             verify(inventory).dropItem(mira, InventoryType.ETC, (short) 3, (short) 1);
             assertEquals(List.of("OPQ statue: session=" + session.sessionId() + " scar=scar4 piece=4001044 by=Mira"),
                     lines.startingWith("OPQ statue:"));
+        }
+    }
+
+    // 2026-12-04 headless (C12 run 5): dropped in mid-air beside the platform, two pieces fell a level and expired.
+
+    @Test
+    void aPieceIsNotDroppedInMidAir() {
+        AgentOpqSession session = sixAgents(AgentOpqSession.Phase.RESTORING_STATUE);
+        int piece = AgentOpqDefinition.STATUE_PIECES.get(0); // the walkway piece goes on scar4
+        when(mira.getItemQuantity(piece, false)).thenReturn(1);
+        when(mira.getPosition()).thenReturn(new Point(AgentOpqDefinition.STATUE_SCAR_DROP.get("scar4")));
+        Item held = mock(Item.class);
+        when(held.getQuantity()).thenReturn((short) 1);
+        when(held.getPosition()).thenReturn((short) 3);
+        Inventory etc = mock(Inventory.class);
+        when(etc.findById(piece)).thenReturn(held);
+        when(mira.getInventory(InventoryType.ETC)).thenReturn(etc);
+        InventoryGateway inventory = mock(InventoryGateway.class);
+        try (MockedStatic<AgentInventoryGatewayRuntime> inventories = mockStatic(AgentInventoryGatewayRuntime.class);
+             MockedStatic<AgentInventoryReservationRuntime> reservations =
+                     mockStatic(AgentInventoryReservationRuntime.class);
+             OpqLogLines lines = new OpqLogLines(AgentOpqCoordinator.class)) {
+            inventories.when(AgentInventoryGatewayRuntime::inventory).thenReturn(inventory);
+            reservations.when(() -> AgentInventoryReservationRuntime.mayConsume(any(), any(), anyLong()))
+                    .thenReturn(true);
+
+            AgentOpqCoordinator.tickMember(session, run.entries.get(12), mira, 10_000L);
+
+            verify(inventory, never()).dropItem(any(), any(), anyShort(), anyShort());
+            assertEquals(List.of(), lines.startingWith("OPQ statue:"));
         }
     }
 }

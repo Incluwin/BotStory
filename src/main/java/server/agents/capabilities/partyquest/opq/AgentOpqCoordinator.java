@@ -1210,6 +1210,15 @@ final class AgentOpqCoordinator {
             String scar = AgentOpqDefinition.STATUE_SCAR_BY_ITEM.get(piece);
             Point target = AgentOpqDefinition.STATUE_SCAR_DROP.get(scar);
             if (!moveTo(entry, agent, target, AgentOpqInteractionPolicy.ITEM_DROP_RADIUS_PX)) return;
+            // 2026-12-04 headless (C12 run 5): two carriers came within the radius in mid-air beside their platform and
+            // dropped there; the pieces fell to the level below (scar5's at -36,-897, scar2's at 58,-755), outside their
+            // scars' boxes, and expired after three minutes, so the statue was never whole. A piece is dropped from the
+            // ground, and inside its scar's box when the scar is in sight (scar5's is 1 px short of the radius).
+            if (!ACTIONS.grounded(agent)) return;
+            Reactor scarReactor = activeReactors(agent).stream().filter(r -> scar.equals(r.getName())).findFirst().orElse(null);
+            if (scarReactor != null && !scarReactor.getArea().contains(agent.getPosition())) {
+                ACTIONS.navigate(entry, target, true); return;
+            }
             if (dropItem(entry, InventoryType.ETC, piece, (short) 1)) {
                 session.loot().delivered(piece, agent.getId(), nowMs);
                 logStatue(session, scar, piece, agent);
