@@ -1500,7 +1500,7 @@ population:
     # is never called; tied citizens trade a line in town (chatter/ties.yaml); Residents speak of the Residents of
     # their town they are tied to. !ties <citizen> lists them. false = the kill switch: nothing grown, read or said.
     # Technical: CitizenTies keeps every living_tie row in memory (at most 6 per citizen), grows ties on SocialFabric's minute tick from the party and circle groups it already builds, and writes the changed rows in one batch.
-    CITIZEN_TIES_ENABLED: false
+    CITIZEN_TIES_ENABLED: true   # on since 2026-12-05
     TIES_PER_CITIZEN_MAX: 6
     # Hearsay: a citizen that saw a human do something that matters (needs fulfilled, a run cleared or left, a fame or
     # defame, a ladder win, kill-stealing) tells a tied, circle or guild mate on the same town map or in its party, who
@@ -1508,7 +1508,7 @@ population:
     # (decision D3: a stranger who heard well of you is friendlier, never a friend), travels at most two tellings from the
     # one who saw it, and never moves warmth that rests on the listener's own experience of them. false = the kill switch.
     # Technical: SocialFabric's minute tick draws at most HEARSAY_TELLINGS_PER_MINUTE tellings server-wide; a teller's remembered deeds are read from living_acquaintance at most once each 30 minutes, so the database work is bounded by the same cap.
-    HEARSAY_ENABLED: false
+    HEARSAY_ENABLED: true   # on since 2026-12-05
     HEARSAY_TELLINGS_PER_MINUTE: 20
     HEARSAY_WARMTH_MAX: 10
     # Kill-stealing (decision D4). First citizens' manners: a citizen in the grind loop leaves alone a mob a human outside
