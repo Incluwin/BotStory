@@ -9,6 +9,7 @@ import java.awt.Point;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.doAnswer;
@@ -143,5 +144,31 @@ class AgentVictoriaRouteRuntimeTest {
         AgentVictoriaRouteRuntime.travelStatus(entry, agent, 211040300, gateway, 2_000L,
                 new AgentVictoriaRouteRuntime.RideBudget(10_000L));
         verify(gateway).runNpcScript(agent, 2030000);
+    }
+
+    @Test
+    void freeRideHopsIsTheWalkWhereAPortalPathLeadsAndElseBoardsOnlyTheLegsThatCostNothing() {
+        Character agent = mock(Character.class);
+        when(agent.getLevel()).thenReturn(120);
+        AgentRuntimeEntry entry = new AgentRuntimeEntry(agent, null, null);
+
+        // a portal path: the same count
+        assertEquals(AgentVictoriaRouteRuntime.routeHops(entry, 106010000, 100000102, 1_000L),
+                AgentVictoriaRouteRuntime.freeRideHops(entry, 106010000, 100000102, 1_000L));
+        // Leafre's shop to the Three Doors: three portals, Corba's flight, and three more from its sky
+        assertEquals(-1, AgentVictoriaRouteRuntime.routeHops(entry, 240000002, 270000000, 1_000L));
+        assertEquals(6 + rideHopCost(), AgentVictoriaRouteRuntime.freeRideHops(entry, 240000002, 270000000, 1_000L));
+        // Boat Quay Town to Ulu City by the bus, Ice Valley II to the Lion King's Castle by Jeff and the castle's guard
+        assertTrue(AgentVictoriaRouteRuntime.freeRideHops(entry, 541000000, 541020100, 1_000L) > 0);
+        assertTrue(AgentVictoriaRouteRuntime.freeRideHops(entry, 211040200, 211060010, 1_000L) > 0);
+        // a ship asks for a ticket, a quest gate for its quest, a level gate for the level
+        assertEquals(-1, AgentVictoriaRouteRuntime.freeRideHops(entry, 200000100, 220000000, 1_000L));
+        assertEquals(-1, AgentVictoriaRouteRuntime.freeRideHops(entry, 240000002, 270030100, 1_000L));
+        when(agent.getLevel()).thenReturn(49);
+        assertEquals(-1, AgentVictoriaRouteRuntime.freeRideHops(entry, 211040200, 211060010, 1_000L));
+    }
+
+    private static int rideHopCost() {
+        return config.AgentTuning.intValue("server.agents.progression.AgentVictoriaRouteRuntime.RIDE_HOP_COST");
     }
 }

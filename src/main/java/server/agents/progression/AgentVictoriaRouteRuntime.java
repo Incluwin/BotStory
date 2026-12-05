@@ -371,6 +371,40 @@ public final class AgentVictoriaRouteRuntime {
     }
 
     /**
+     * routeHops, and where no portal path joins the two maps the cost of the way that also boards the travel legs that
+     * cost nothing (no fare, no ticket) and let this Agent on, RIDE_HOP_COST a leg; -1 when neither gets there. What a
+     * supply trip measures with, there and back: Corba's flight into the Temple of Time, the guard into the Lion King's
+     * Castle, the bus into Ulu City and the way into the Ninja Castle are the only way in, and a walking measure found
+     * no way back from the shop and no trip ever started (live 2026-12-02..05: 21,700 "no supplier the portal router
+     * can reach" lines from those four). A trip still never crosses the sea: every ship asks for a ticket.
+     */
+    public static int freeRideHops(AgentRuntimeEntry entry,
+                                   int sourceMapId,
+                                   int destinationMapId,
+                                   long nowMs) {
+        int walked = routeHops(entry, sourceMapId, destinationMapId, nowMs);
+        if (walked >= 0) {
+            return walked;
+        }
+        Character agent = AgentRuntimeIdentityRuntime.bot(entry);
+        Set<Long> blocked = entry == null ? Set.of()
+                : entry.capabilityStates().require(AgentVictoriaRouteState.STATE_KEY).blockedEdges(nowMs);
+        Set<Long> blockedEdges = withGates(blocked, agent);
+        List<AgentVictoriaTrainingRouteCatalog.Step> path = AgentVictoriaTrainingRouteCatalog.ridePath(
+                sourceMapId, destinationMapId, blockedEdges,
+                leg -> leg.fare() <= 0 && leg.ticket() == null && !blockedEdges.contains(legKey(leg))
+                        && letsOn(agent, leg), RIDE_HOP_COST);
+        if (path.isEmpty()) {
+            return -1;
+        }
+        int hops = 0;
+        for (AgentVictoriaTrainingRouteCatalog.Step step : path) {
+            hops += step.leg() == null ? 1 : Math.max(1, RIDE_HOP_COST);
+        }
+        return hops;
+    }
+
+    /**
      * One step of a planned way: a portal from one map to the next ({@code boardingNpcId} 0, no
      * {@code boardingPortal}), or a leg boarded there by talking to {@code boardingNpcId} or walking into
      * {@code boardingPortal}.

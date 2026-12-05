@@ -440,8 +440,9 @@ public final class AgentSupplyProcurementRuntime {
             AgentCareerShopCatalog.ShopStop stop = supplier(entry, agent, bundle, request.category(), nowMs);
             if (stop == null) {
                 // Off every portal graph (a party quest's stages, Ereve), behind a one-way portal
-                // outside Victoria, or cut off by blocked portals: a trip toward a shop the router
-                // cannot reach (or cannot walk back from) only strands it.
+                // outside Victoria that no free leg leads back through, behind a quest gate it has not
+                // opened, or cut off by blocked portals: a trip toward a shop the router cannot reach
+                // (or cannot come back from) only strands it.
                 log.info("Agent '{}' has no {} supplier the portal router can reach from map {}; asking the party instead",
                         agent.getName(), request.category(), agent.getMapId());
                 if (execution.partyAskedAtMs(request.category()) < 0L
@@ -543,12 +544,12 @@ public final class AgentSupplyProcurementRuntime {
                     agent.getCurrentMaxHp(), hostileMapId);
             execution.redirectSupplier(ride.mapId(), ride.npcId(), hops, agent.getMapId());
         }
-        // Only the supplier a ride reaches is ridden to; every other walks, so a supply trip never crosses the sea.
+        // Only the supplier a ride reaches is paid for; every other is walked to, by the legs that cost nothing where
+        // no portal leads on (freeRideHops), so a supply trip never crosses the sea.
         AgentRouteOutcome outcome = AgentPotionSupplierCatalog.rideLegTo(execution.supplierMapId()) != null
                 ? AgentPrimitiveCapabilityGatewayRuntime.gateway().rideTo(
                 entry, agent, execution.supplierMapId(), nowMs, rideBudget(agent))
-                : AgentPrimitiveCapabilityGatewayRuntime.gateway().travelTo(
-                entry, agent, execution.supplierMapId(), nowMs);
+                : walkOrRideFree(entry, agent, execution.supplierMapId(), nowMs);
         if (outcome.status() == AgentRouteStatus.NO_ROUTE) {
             recordFailure(entry, agent, execution, AgentSupplyProcurementOutcome.Status.ROUTE_FAILED,
                     "no portal route reaches the selected supplier", nowMs);
@@ -616,7 +617,7 @@ public final class AgentSupplyProcurementRuntime {
         AgentCareerShopCatalog.ShopStop nearer = bundle == null ? null
                 : supplier(entry, agent, bundle, execution.category(), nowMs);
         int nearerHops = nearer == null ? -1
-                : AgentVictoriaRouteRuntime.routeHops(entry, agent.getMapId(), nearer.mapId(), nowMs);
+                : AgentVictoriaRouteRuntime.freeRideHops(entry, agent.getMapId(), nearer.mapId(), nowMs);
         String change = hops < 0 ? "no longer has a route"
                 : "needs " + hops + " portal hops, more than the " + budget + " the trip started with";
         if (nearer != null && nearer.mapId() != execution.supplierMapId()
@@ -829,14 +830,15 @@ public final class AgentSupplyProcurementRuntime {
     }
 
     /**
-     * Portal hops to the supplier, as keepSupplierWithinReach weighs them; to one only a ride reaches, the hops to where
-     * the ride boards and the ride as one more. -1 when nothing reaches it.
+     * Portal hops to the supplier (and the free legs where no portal leads on, AgentVictoriaRouteRuntime.freeRideHops),
+     * as keepSupplierWithinReach weighs them; to one only a paid ride reaches, the hops to where the ride boards and
+     * the ride as one more. -1 when nothing reaches it.
      */
     private static int supplierHops(AgentRuntimeEntry entry, Character agent, int supplierMapId, long nowMs) {
         AgentTravelLegCatalog.Leg ride = supplierMapId == agent.getMapId() ? null
                 : AgentPotionSupplierCatalog.rideLegTo(supplierMapId);
         if (ride == null) {
-            return AgentVictoriaRouteRuntime.routeHops(entry, agent.getMapId(), supplierMapId, nowMs);
+            return AgentVictoriaRouteRuntime.freeRideHops(entry, agent.getMapId(), supplierMapId, nowMs);
         }
         int walk = AgentVictoriaRouteRuntime.routeHops(entry, agent.getMapId(), ride.fromMapId(), nowMs);
         return walk < 0 ? -1 : walk + 1;
@@ -858,12 +860,28 @@ public final class AgentSupplyProcurementRuntime {
                 refillsCarriedStacks);
     }
 
+    /**
+     * travelTo while a portal path leads there, as before; where none does and free legs do (freeRideHops), the travel
+     * that boards them, with nothing to spend.
+     */
+    private static AgentRouteOutcome walkOrRideFree(AgentRuntimeEntry entry,
+                                                    Character agent,
+                                                    int destinationMapId,
+                                                    long nowMs) {
+        int mapId = agent.getMapId();
+        boolean rides = AgentVictoriaRouteRuntime.routeHops(entry, mapId, destinationMapId, nowMs) < 0
+                && AgentVictoriaRouteRuntime.freeRideHops(entry, mapId, destinationMapId, nowMs) >= 0;
+        return rides
+                ? AgentPrimitiveCapabilityGatewayRuntime.gateway().rideTo(entry, agent, destinationMapId, nowMs, 0L)
+                : AgentPrimitiveCapabilityGatewayRuntime.gateway().travelTo(entry, agent, destinationMapId, nowMs);
+    }
+
     private static boolean monsterFree(MapleMap map) {
         return map != null && map.getMonsterSpawn().isEmpty();
     }
 
     private static IntBinaryOperator routeHops(AgentRuntimeEntry entry, long nowMs) {
-        return (sourceMapId, destinationMapId) -> AgentVictoriaRouteRuntime.routeHops(
+        return (sourceMapId, destinationMapId) -> AgentVictoriaRouteRuntime.freeRideHops(
                 entry, sourceMapId, destinationMapId, nowMs);
     }
 
@@ -989,8 +1007,8 @@ public final class AgentSupplyProcurementRuntime {
                     "shop transaction completed; rejoining the owner", nowMs);
             return false;
         }
-        AgentRouteOutcome outcome = AgentPrimitiveCapabilityGatewayRuntime.gateway().travelTo(
-                entry, agent, execution.returnMapId(), nowMs);
+        // Back the way the trip was measured: on foot, and by the legs that cost nothing where no portal leads in.
+        AgentRouteOutcome outcome = walkOrRideFree(entry, agent, execution.returnMapId(), nowMs);
         if (outcome.status() == AgentRouteStatus.NO_ROUTE) {
             if (execution.abandoned()) {
                 // Nothing left to try: hand the foreground back where the Agent stands.
