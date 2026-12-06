@@ -131,7 +131,7 @@ public final class AgentGrindModeTickService {
         }
         // nothing attacked this tick and there is ground to cover on this platform: hop it as a player would
         if (!engagement.attackAttemptedInRange() && !shouldRetreatForRangedSpacing
-                && AgentGrindMovementSkillHopService.tryHop(entry, agent, agentPosition, targetPos)) {
+                && AgentGrindNavigationTargetSelector.tryTrainingHop(entry, agent, agentPosition, targetPos)) {
             return new Result(true, targetPos);
         }
         return new Result(false, targetPos);

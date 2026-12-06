@@ -1344,6 +1344,12 @@ public final class AgentNavigationGraphService {
         }
     }
 
+    /** Where a Flash Jump from here would land, or null (same simulation the graph's FLASH_JUMP edges use). */
+    static Point flashJumpLandingPoint(MapleMap map, Point from, int direction, AgentMovementProfile profile) {
+        AgentJumpLanding landing = AgentJumpProbeService.simulateFlashJumpLanding(map, from, direction, profile);
+        return landing == null ? null : landing.point();
+    }
+
     private static void addFlashJumpEdges(
             MapleMap map,
             AgentNavigationGraph.Region from,

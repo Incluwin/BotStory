@@ -1,4 +1,4 @@
-package server.agents.capabilities.combat;
+package server.agents.capabilities.navigation;
 
 import client.Character;
 import client.Skill;
@@ -22,14 +22,14 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-class AgentGrindMovementSkillHopServiceTest {
+class AgentTrainingHopTest {
     @Test
     void aMageTeleportsTowardAFarWalkTargetOnItsPlatformAndPaysTheMp() {
         try (MockedStatic<client.SkillFactory> skills = teleportCosting(13)) {
             Character mage = mage(new Point(0, 100));
             AgentRuntimeEntry entry = new AgentRuntimeEntry(mage, null, null);
 
-            assertTrue(AgentGrindMovementSkillHopService.tryHop(entry, mage, new Point(0, 100), new Point(400, 100)));
+            assertTrue(AgentNavigationPathService.tryTrainingHop(entry, mage, new Point(0, 100), new Point(400, 100)));
 
             verify(mage).applyHpMpChange(0, 0, -13);
             verify(mage).setPosition(new Point(150, 100));
@@ -42,14 +42,14 @@ class AgentGrindMovementSkillHopServiceTest {
             Character mage = mage(new Point(0, 100));
             AgentRuntimeEntry entry = new AgentRuntimeEntry(mage, null, null);
 
-            assertFalse(AgentGrindMovementSkillHopService.tryHop(entry, mage, new Point(0, 100), new Point(120, 100)),
+            assertFalse(AgentNavigationPathService.tryTrainingHop(entry, mage, new Point(0, 100), new Point(120, 100)),
                     "a hop would overshoot");
-            assertFalse(AgentGrindMovementSkillHopService.tryHop(entry, mage, new Point(0, 100), new Point(400, -200)),
+            assertFalse(AgentNavigationPathService.tryTrainingHop(entry, mage, new Point(0, 100), new Point(400, -200)),
                     "the target is on another level");
             verify(mage, never()).applyHpMpChange(anyInt(), anyInt(), anyInt());
 
-            assertTrue(AgentGrindMovementSkillHopService.tryHop(entry, mage, new Point(0, 100), new Point(400, 100)));
-            assertFalse(AgentGrindMovementSkillHopService.tryHop(entry, mage, new Point(150, 100), new Point(400, 100)),
+            assertTrue(AgentNavigationPathService.tryTrainingHop(entry, mage, new Point(0, 100), new Point(400, 100)));
+            assertFalse(AgentNavigationPathService.tryTrainingHop(entry, mage, new Point(150, 100), new Point(400, 100)),
                     "the shared cast cooldown has not passed");
         }
     }

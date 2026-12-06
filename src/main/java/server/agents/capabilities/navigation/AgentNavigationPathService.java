@@ -1772,4 +1772,32 @@ public final class AgentNavigationPathService {
         }
         return path;
     }
+
+    /**
+     * A training Agent closes on a monster on its own platform the way a player does: a mage Teleports, a thief
+     * Flash Jumps. The graph only links different platforms and the walk-in never consults it, so without this an
+     * Agent walks every pixel between monsters (user, 2026-12-06). A hop is taken only when it does not overshoot
+     * where the Agent was walking to and lands at about the same height. True = hopped, the tick is spent.
+     */
+    public static boolean tryTrainingHop(AgentRuntimeEntry entry, Character agent, Point agentPosition, Point walkTarget) {
+        if (entry == null || agent == null || agentPosition == null || walkTarget == null || agent.getMap() == null) {
+            return false;
+        }
+        int gap = walkTarget.x - agentPosition.x;
+        int direction = Integer.signum(gap);
+        if (direction == 0
+                || Math.abs(walkTarget.y - agentPosition.y) > AgentMovementSkillPolicy.hopHeightTolerancePx()) {
+            return false;
+        }
+        long nowMs = System.currentTimeMillis();
+        if (AgentMovementSkillPolicy.canHopOnTrainingField(entry, agent, AgentNavigationGraph.EdgeType.TELEPORT, nowMs)) {
+            return AgentNavigationTeleportExecutionService.tryTrainingHop(
+                    entry, agent, agentPosition, direction, Math.abs(gap), nowMs);
+        }
+        if (AgentMovementSkillPolicy.canHopOnTrainingField(entry, agent, AgentNavigationGraph.EdgeType.FLASH_JUMP, nowMs)) {
+            return AgentNavigationFlashJumpExecutionService.tryTrainingHop(
+                    entry, agent, agentPosition, direction, Math.abs(gap), nowMs);
+        }
+        return false;
+    }
 }

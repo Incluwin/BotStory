@@ -568,4 +568,9 @@ public final class AgentGrindNavigationTargetSelector {
         int retreatRegionId = hooks.targetRegionResolver().resolve(graph, entry, map, retreatPosition);
         return retreatRegionId == agentRegionId;
     }
+
+    /** Teleport or Flash Jump toward the walk target on the Agent's own platform (AgentNavigationPathService). */
+    static boolean tryTrainingHop(AgentRuntimeEntry entry, Character agent, Point agentPosition, Point walkTarget) {
+        return AgentNavigationPathService.tryTrainingHop(entry, agent, agentPosition, walkTarget);
+    }
 }

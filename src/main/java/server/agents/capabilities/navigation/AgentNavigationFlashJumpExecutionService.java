@@ -16,6 +16,30 @@ public final class AgentNavigationFlashJumpExecutionService {
     private AgentNavigationFlashJumpExecutionService() {
     }
 
+    /** A training hop along the Agent's own platform: no edge, the same jump and mid-air cast. */
+    static boolean tryTrainingHop(AgentRuntimeEntry entry, Character agent, Point origin, int direction, int gap,
+                                  long nowMs) {
+        if (AgentMovementStateRuntime.inAir(entry) || AgentClimbStateRuntime.climbing(entry)) {
+            return false;
+        }
+        Point landing = AgentNavigationGraphService.flashJumpLandingPoint(
+                agent.getMap(), origin, direction, AgentMovementStateRuntime.movementProfile(entry));
+        if (landing == null
+                || Math.abs(landing.y - origin.y) > AgentMovementSkillPolicy.hopHeightTolerancePx()
+                || Math.abs(landing.x - origin.x) > gap
+                || !agent.applyHpMpChange(0, 0,
+                -AgentMovementSkillPolicy.mpCost(agent, AgentNavigationGraph.EdgeType.FLASH_JUMP))) {
+            return false;
+        }
+        AgentJumpActionService.initiateJump(entry, agent, direction * AgentMovementKinematicsService.walkStep(
+                agent.getMap(), AgentMovementStateRuntime.movementProfile(entry)));
+        AgentMovementSkillState state = AgentMovementSkillStateRuntime.state(entry);
+        state.setFlashJumpPending(true);
+        state.setFlashJumpFired(false);
+        AgentMovementSkillStateRuntime.recordCast(entry, nowMs);
+        return true;
+    }
+
     public static boolean tryExecuteFlashJump(AgentNavigationGraph graph,
                                               AgentRuntimeEntry entry,
                                               Character agent,

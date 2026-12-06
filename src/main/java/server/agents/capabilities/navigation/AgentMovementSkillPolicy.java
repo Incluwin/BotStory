@@ -116,6 +116,11 @@ public final class AgentMovementSkillPolicy {
                 && AgentMovementSkillStateRuntime.castReady(entry, nowMs);
     }
 
+    /** A hop is for a walk at about the Agent's own height; another level is the route's business. */
+    static int hopHeightTolerancePx() {
+        return AgentMovementSkillConfig.TELEPORT_Y_SNAP_PX;
+    }
+
     static boolean authoredByPartyQuest(int mapId) {
         return AgentLpqMovementSkillPolicy.authorsTeleportEdges(mapId)
                 || AgentRjpqMovementSkillPolicy.authorsTeleportEdges(mapId)

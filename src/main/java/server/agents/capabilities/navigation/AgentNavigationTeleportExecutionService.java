@@ -16,6 +16,27 @@ public final class AgentNavigationTeleportExecutionService {
     private AgentNavigationTeleportExecutionService() {
     }
 
+    /** A training hop along the Agent's own platform: no edge, the same cast (see AgentNavigationPathService.tryTrainingHop). */
+    static boolean tryTrainingHop(AgentRuntimeEntry entry, Character agent, Point origin, int direction, int gap,
+                                  long nowMs) {
+        if (AgentMovementStateRuntime.inAir(entry) || AgentClimbStateRuntime.climbing(entry)) {
+            return false;
+        }
+        AgentMovementSkillLandingService.Landing landing =
+                AgentMovementSkillLandingService.resolveTeleportLanding(agent.getMap(), origin, direction, 0);
+        if (landing == null || Math.abs(landing.point().x - origin.x) > gap
+                || !agent.applyHpMpChange(0, 0,
+                -AgentMovementSkillPolicy.mpCost(agent, AgentNavigationGraph.EdgeType.TELEPORT))) {
+            return false;
+        }
+        Point from = new Point(origin);
+        AgentMovementPoseService.teleportTo(entry, agent, landing.point());
+        AgentMovementSkillStateRuntime.recordCast(entry, nowMs);
+        AgentMovementBroadcastService.broadcastTeleport(entry, from, landing.point());
+        AgentMovementStateResetService.clearNavigationState(entry);
+        return true;
+    }
+
     public static boolean tryExecuteTeleport(AgentRuntimeEntry entry,
                                              Character agent,
                                              Point agentPosition,
