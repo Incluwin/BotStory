@@ -16,7 +16,7 @@ class AgentNavigationRouteOverlayPolicyTest {
     void nautilusExitUsesAuthoredUpperRopeRoute() {
         AgentNavigationGraph graph = new AgentNavigationGraph(
                 120000000,
-                61,
+                62,
                 AgentMovementProfile.base(),
                 List.of(),
                 Map.of(),
@@ -40,7 +40,7 @@ class AgentNavigationRouteOverlayPolicyTest {
 
     @Test
     void nautilusOverlayDoesNotAffectOtherDestinationsOrGraphVersions() {
-        AgentNavigationGraph currentGraph = graph(61);
+        AgentNavigationGraph currentGraph = graph(62);
         AgentNavigationGraph otherVersion = graph(60);
 
         assertFalse(AgentNavigationRouteOverlayPolicy.applies(currentGraph, 200));
@@ -53,7 +53,7 @@ class AgentNavigationRouteOverlayPolicyTest {
     void forestEastUpperLeftHabitatAvoidsIrrelevantDropFrontiers() {
         AgentNavigationGraph graph = new AgentNavigationGraph(
                 100030000,
-                61,
+                62,
                 AgentMovementProfile.base(),
                 List.of(),
                 Map.of(),
@@ -71,7 +71,7 @@ class AgentNavigationRouteOverlayPolicyTest {
     void forestSouthExitUsesCentralLadderInsteadOfUnreliableJump() {
         AgentNavigationGraph graph = new AgentNavigationGraph(
                 100040000,
-                61,
+                62,
                 AgentMovementProfile.base(),
                 List.of(),
                 Map.of(),

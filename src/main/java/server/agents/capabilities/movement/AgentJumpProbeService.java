@@ -35,6 +35,15 @@ public final class AgentJumpProbeService {
                                                             Point from,
                                                             int direction,
                                                             AgentMovementProfile profile) {
+        return simulateFlashJumpLanding(map, from, direction, profile, 1.0);
+    }
+
+    /** As above for a Flash Jump that carries {@code reach} (0..1) of the mastered distance. */
+    public static AgentJumpLanding simulateFlashJumpLanding(MapleMap map,
+                                                            Point from,
+                                                            int direction,
+                                                            AgentMovementProfile profile,
+                                                            double reach) {
         if (direction == 0) {
             return null;
         }
@@ -43,7 +52,7 @@ public final class AgentJumpProbeService {
         double tickSeconds = AgentMovementPhysicsConfig.configuredMovementTickMs() / 1000.0;
         FlashImpulse impulse = new FlashImpulse(
                 (int) Math.round(Integer.signum(direction)
-                        * AgentMovementSkillConfig.FLASH_JUMP_HORIZONTAL_SPEED_PXS * tickSeconds),
+                        * AgentMovementSkillConfig.FLASH_JUMP_HORIZONTAL_SPEED_PXS * reach * tickSeconds),
                 -AgentMovementSkillConfig.FLASH_JUMP_UPWARD_SPEED_PXS * (float) tickSeconds);
         return simulateLanding(map, from,
                 -AgentMovementKinematicsService.jumpForcePerTick(profile),

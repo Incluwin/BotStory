@@ -195,7 +195,7 @@ public final class AgentAirbornePhysicsService {
         float tickSeconds = AgentMovementPhysicsConfig.configuredMovementTickMs() / 1000f;
         AgentMovementPhysicsStateRuntime.setAirVelocityX(entry,
                 Math.round(direction * AgentMovementSkillConfig.FLASH_JUMP_HORIZONTAL_SPEED_PXS
-                        * tickSeconds));
+                        * skillState.flashJumpReach() * tickSeconds));
         AgentMovementPhysicsStateRuntime.setAirSteerVelocityX(entry, 0.0);
         AgentMovementPhysicsStateRuntime.setVerticalVelocity(entry,
                 -AgentMovementSkillConfig.FLASH_JUMP_UPWARD_SPEED_PXS * tickSeconds);

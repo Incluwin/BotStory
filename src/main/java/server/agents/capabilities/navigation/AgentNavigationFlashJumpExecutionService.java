@@ -22,8 +22,9 @@ public final class AgentNavigationFlashJumpExecutionService {
         if (AgentMovementStateRuntime.inAir(entry) || AgentClimbStateRuntime.climbing(entry)) {
             return false;
         }
+        double reach = AgentMovementSkillPolicy.flashJumpReach(agent);   // shorter below the master level
         Point landing = AgentNavigationGraphService.flashJumpLandingPoint(
-                agent.getMap(), origin, direction, AgentMovementStateRuntime.movementProfile(entry));
+                agent.getMap(), origin, direction, AgentMovementStateRuntime.movementProfile(entry), reach);
         if (landing == null
                 || Math.abs(landing.y - origin.y) > AgentMovementSkillPolicy.hopHeightTolerancePx()
                 || Math.abs(landing.x - origin.x) > gap
@@ -34,6 +35,7 @@ public final class AgentNavigationFlashJumpExecutionService {
         AgentJumpActionService.initiateJump(entry, agent, direction * AgentMovementKinematicsService.walkStep(
                 agent.getMap(), AgentMovementStateRuntime.movementProfile(entry)));
         AgentMovementSkillState state = AgentMovementSkillStateRuntime.state(entry);
+        state.setFlashJumpReach(reach);
         state.setFlashJumpPending(true);
         state.setFlashJumpFired(false);
         AgentMovementSkillStateRuntime.recordCast(entry, nowMs);
@@ -71,6 +73,7 @@ public final class AgentNavigationFlashJumpExecutionService {
         AgentNavigationEdgeExecutionStateService.setEdgeExecutionTarget(entry, edge);
         AgentJumpActionService.initiateJump(entry, agent, edge.launchStepX);
         AgentMovementSkillState state = AgentMovementSkillStateRuntime.state(entry);
+        state.setFlashJumpReach(1.0);   // an edge is laid out for the mastered arc
         state.setFlashJumpPending(true);
         state.setFlashJumpFired(false);
         AgentMovementSkillStateRuntime.recordCast(entry, nowMs);

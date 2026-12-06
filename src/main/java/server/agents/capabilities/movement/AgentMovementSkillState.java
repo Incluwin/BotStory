@@ -11,6 +11,7 @@ public final class AgentMovementSkillState {
     private long nextCastAtMs;
     private boolean flashJumpPending;
     private boolean flashJumpFired;
+    private double flashJumpReach = 1.0;
     private long lastShadowLogAtMs;
 
     public long nextCastAtMs() {
@@ -27,6 +28,15 @@ public final class AgentMovementSkillState {
 
     public void setFlashJumpPending(boolean flashJumpPending) {
         this.flashJumpPending = flashJumpPending;
+    }
+
+    /** 1.0 = the mastered arc the graph's edges are laid out for; a training hop at a lower skill level is shorter. */
+    public double flashJumpReach() {
+        return flashJumpReach;
+    }
+
+    public void setFlashJumpReach(double flashJumpReach) {
+        this.flashJumpReach = Math.clamp(flashJumpReach, 0.0, 1.0);
     }
 
     public boolean flashJumpFired() {
@@ -48,5 +58,6 @@ public final class AgentMovementSkillState {
     public void clearAirborneCast() {
         flashJumpPending = false;
         flashJumpFired = false;
+        flashJumpReach = 1.0;
     }
 }

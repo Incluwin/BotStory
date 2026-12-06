@@ -66,6 +66,42 @@ class AgentTrainingFieldHopPolicyTest {
                 warrior, AgentNavigationGraph.EdgeType.TELEPORT, 1_000L));
     }
 
+    @Test
+    void onlyAMasteredSkillCrossesBetweenPlatformsAndNeverOnPartyQuestGround() {
+        try (MockedStatic<client.SkillFactory> skills = skillCosting(FPWizard.TELEPORT, 13)) {
+            AgentNavigationGraph.Edge link = new AgentNavigationGraph.Edge(1, 2, AgentNavigationGraph.EdgeType.TELEPORT,
+                    new java.awt.Point(0, 100), new java.awt.Point(150, 40), 0, 0, 0, 0, 0, 150);
+            Character master = agent(HENESYS_HUNTING_GROUND, null, FPWizard.TELEPORT, 1_000);
+            assertTrue(AgentMovementSkillPolicy.canUseActivePath(master, link));
+
+            Character novice = agent(HENESYS_HUNTING_GROUND, null, FPWizard.TELEPORT, 1_000);
+            when(novice.getSkillLevel(FPWizard.TELEPORT)).thenReturn(19);
+            assertFalse(AgentMovementSkillPolicy.canUseActivePath(novice, link), "the link is laid out for the mastered range");
+
+            Character inEvent = agent(HENESYS_HUNTING_GROUND, mock(EventInstanceManager.class), FPWizard.TELEPORT, 1_000);
+            assertFalse(AgentMovementSkillPolicy.canUseActivePath(inEvent, link));
+
+            Character strayInLab = agent(RJPQ_DARK_LAB_TWO, null, FPWizard.TELEPORT, 1_000);
+            assertFalse(AgentMovementSkillPolicy.canUseActivePath(strayInLab, link));
+
+            assertTrue(AgentMovementSkillPolicy.authorsTrainingLinks(HENESYS_HUNTING_GROUND));
+            assertFalse(AgentMovementSkillPolicy.authorsTrainingLinks(RJPQ_DARK_LAB_TWO));
+        }
+    }
+
+    @Test
+    void flashJumpReachFollowsTheLevelsMeasuredInTheClient() {
+        // adds about 60 px at level 1, 100 px at level 10, 170 px at level 20
+        org.junit.jupiter.api.Assertions.assertEquals(60.0 / 170.0,
+                server.agents.capabilities.movement.AgentMovementSkillConfig.flashJumpReach(1), 1e-9);
+        org.junit.jupiter.api.Assertions.assertEquals(100.0 / 170.0,
+                server.agents.capabilities.movement.AgentMovementSkillConfig.flashJumpReach(10), 1e-9);
+        org.junit.jupiter.api.Assertions.assertEquals(1.0,
+                server.agents.capabilities.movement.AgentMovementSkillConfig.flashJumpReach(20), 1e-9);
+        org.junit.jupiter.api.Assertions.assertEquals(1.0,
+                server.agents.capabilities.movement.AgentMovementSkillConfig.flashJumpReach(30), 1e-9);
+    }
+
     private static MockedStatic<client.SkillFactory> skillCosting(int skillId, int mp) {
         Skill skill = mock(Skill.class);
         StatEffect effect = mock(StatEffect.class);

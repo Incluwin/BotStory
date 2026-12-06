@@ -2497,6 +2497,10 @@ tuning:
     # Purpose: Lets a training Agent Teleport or Flash Jump toward a monster on its own platform instead of walking the whole way, as a player does.
     # Technical: AgentGrindMovementSkillHopService hops only outside event instances and the party-quest maps that author their own skill edges, on a learned skill, within the MP reserve and the shared cast cooldown.
     server.agents.capabilities.movement.AgentMovementSkillConfig.TRAINING_HOPS_ENABLED: 'true'
+    # Values: true or false. Recommended: true; false is the kill switch (delete cache/bot-nav after changing it so graphs are rebuilt).
+    # Purpose: Lets Agents with a maxed Teleport or Flash Jump use those skills to cross between platforms on ordinary maps, as a player does.
+    # Technical: The navigation graph of every map outside the party-quest maps that author their own skill edges gains TELEPORT and FLASH_JUMP edges; only an Agent outside an event instance whose skill is at its master level may route over them.
+    server.agents.capabilities.movement.AgentMovementSkillConfig.TRAINING_LINKS_ENABLED: 'true'
     # Values: a positive integer in map pixels. Recommended: 100-200, with 150 as the v83 compatibility baseline.
     # Purpose: Higher values let Magicians cross wider gaps with Teleport; lower values restrict Teleport to closer platforms.
     # Technical: The graph landing resolver projects horizontal and vertical Teleport candidates by this distance before grounding them against map footholds; changing it invalidates the intended route geometry.

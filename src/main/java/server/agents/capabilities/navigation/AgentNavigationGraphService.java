@@ -48,7 +48,7 @@ import java.util.concurrent.TimeUnit;
 public final class AgentNavigationGraphService {
     private static final Logger log = LoggerFactory.getLogger(AgentNavigationGraphService.class);
 
-    private static final int GRAPH_VERSION = 61;
+    private static final int GRAPH_VERSION = 62;   // 62: Teleport and Flash Jump edges on ordinary maps
     private static final int ENDPOINT_ANCHOR_SPACING_PX = config.AgentTuning.intValue(
             "server.agents.capabilities.navigation.AgentNavigationGraphService.ENDPOINT_ANCHOR_SPACING_PX");
     private static final int DOWN_JUMP_PRELAUNCH_WINDOW_PX = config.AgentTuning.intValue(
@@ -1275,6 +1275,7 @@ public final class AgentNavigationGraphService {
                 throwIfBuildInterrupted();
                 if (server.agents.capabilities.movement.AgentMovementSkillConfig
                         .TELEPORT_MODE.visibleToShadowRouting()
+                        || AgentMovementSkillPolicy.authorsTrainingLinks(map.getId())
                         || AgentLpqMovementSkillPolicy.authorsTeleportEdges(map.getId())
                         || AgentRjpqMovementSkillPolicy.authorsTeleportEdges(map.getId())
                         || AgentCwkpqMovementSkillPolicy.authorsTeleportEdges(map.getId())
@@ -1284,6 +1285,7 @@ public final class AgentNavigationGraphService {
                 }
                 if (server.agents.capabilities.movement.AgentMovementSkillConfig
                         .FLASH_JUMP_MODE.visibleToShadowRouting()
+                        || AgentMovementSkillPolicy.authorsTrainingLinks(map.getId())
                         || AgentCwkpqMovementSkillPolicy.authorsFlashJumpEdges(map.getId())
                         || AgentGpqMovementSkillPolicy.authorsFlashJumpEdges(map.getId())) {
                     addFlashJumpEdges(map, from, regionsById, regionIdByFootholdId,
@@ -1345,8 +1347,9 @@ public final class AgentNavigationGraphService {
     }
 
     /** Where a Flash Jump from here would land, or null (same simulation the graph's FLASH_JUMP edges use). */
-    static Point flashJumpLandingPoint(MapleMap map, Point from, int direction, AgentMovementProfile profile) {
-        AgentJumpLanding landing = AgentJumpProbeService.simulateFlashJumpLanding(map, from, direction, profile);
+    static Point flashJumpLandingPoint(MapleMap map, Point from, int direction, AgentMovementProfile profile,
+                                       double reach) {
+        AgentJumpLanding landing = AgentJumpProbeService.simulateFlashJumpLanding(map, from, direction, profile, reach);
         return landing == null ? null : landing.point();
     }
 

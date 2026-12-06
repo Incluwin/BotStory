@@ -116,9 +116,33 @@ public final class AgentMovementSkillPolicy {
                 && AgentMovementSkillStateRuntime.castReady(entry, nowMs);
     }
 
+    /** How far this Agent's Flash Jump carries compared with a mastered one (0..1). */
+    static double flashJumpReach(Character agent) {
+        int skillId = skillId(agent, AgentNavigationGraph.EdgeType.FLASH_JUMP);
+        return skillId == 0 ? 1.0 : AgentMovementSkillConfig.flashJumpReach(agent.getSkillLevel(skillId));
+    }
+
     /** A hop is for a walk at about the Agent's own height; another level is the route's business. */
     static int hopHeightTolerancePx() {
         return AgentMovementSkillConfig.TELEPORT_Y_SNAP_PX;
+    }
+
+    /** Ordinary maps get skill edges too (see {@link #trainingLinkAllowed}); the party-quest maps keep their own. */
+    public static boolean authorsTrainingLinks(int mapId) {
+        return AgentMovementSkillConfig.TRAINING_LINKS_ENABLED && !authoredByPartyQuest(mapId);
+    }
+
+    /**
+     * Crossing between platforms with the skill on an ordinary map: outside any event instance, off the party-quest
+     * maps, and only with the skill mastered, because a graph edge is laid out for the mastered range and arc.
+     */
+    static boolean trainingLinkAllowed(Character agent, AgentNavigationGraph.EdgeType edgeType) {
+        if (!AgentMovementSkillConfig.TRAINING_LINKS_ENABLED || agent == null || agent.getMap() == null
+                || agent.getEventInstance() != null || authoredByPartyQuest(agent.getMap().getId())) {
+            return false;
+        }
+        int skillId = skillId(agent, edgeType);
+        return skillId != 0 && agent.getSkillLevel(skillId) >= AgentMovementSkillConfig.MASTER_LEVEL;
     }
 
     static boolean authoredByPartyQuest(int mapId) {
@@ -183,11 +207,13 @@ public final class AgentMovementSkillPolicy {
                                              AgentNavigationGraph.EdgeType edgeType) {
         return switch (edgeType) {
             case TELEPORT -> AgentMovementSkillConfig.TELEPORT_MODE.active()
+                    || trainingLinkAllowed(agent, edgeType)
                     || AgentLpqMovementSkillPolicy.allowsActiveTeleport(agent)
                     || AgentRjpqMovementSkillPolicy.allowsActiveTeleport(agent)
                     || AgentCwkpqMovementSkillPolicy.allowsActiveTeleport(agent)
                     || AgentGpqMovementSkillPolicy.allowsActiveTeleport(agent);
             case FLASH_JUMP -> AgentMovementSkillConfig.FLASH_JUMP_MODE.active()
+                    || trainingLinkAllowed(agent, edgeType)
                     || AgentCwkpqMovementSkillPolicy.allowsActiveFlashJump(agent)
                     || AgentGpqMovementSkillPolicy.allowsActiveFlashJump(agent);
             default -> false;

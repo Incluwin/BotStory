@@ -21,6 +21,22 @@ public final class AgentMovementSkillConfig {
             "server.agents.capabilities.movement.AgentMovementSkillConfig.CAST_COOLDOWN_MS");
     public static final boolean TRAINING_HOPS_ENABLED = config.AgentTuning.booleanValue(
             "server.agents.capabilities.movement.AgentMovementSkillConfig.TRAINING_HOPS_ENABLED");
+    public static final boolean TRAINING_LINKS_ENABLED = config.AgentTuning.booleanValue(
+            "server.agents.capabilities.movement.AgentMovementSkillConfig.TRAINING_LINKS_ENABLED");
+    /** Teleport and Flash Jump both master at 20; graph edges are laid out for the mastered skill. */
+    public static final int MASTER_LEVEL = 20;
+
+    /**
+     * How far a Flash Jump of this level carries compared with a mastered one. Measured in the client on
+     * 2026-12-06: it adds about 60 px at level 1, 100 px at level 10 and 170 px at level 20.
+     */
+    public static double flashJumpReach(int level) {
+        int clamped = Math.clamp(level, 1, MASTER_LEVEL);
+        double px = clamped <= 10 ? 60.0 + (clamped - 1) * (100.0 - 60.0) / 9.0
+                : 100.0 + (clamped - 10) * (170.0 - 100.0) / 10.0;
+        return px / 170.0;
+    }
+
     public static final int TELEPORT_RANGE_PX = config.AgentTuning.intValue(
             "server.agents.capabilities.movement.AgentMovementSkillConfig.TELEPORT_RANGE_PX");
     public static final int TELEPORT_Y_SNAP_PX = config.AgentTuning.intValue(
