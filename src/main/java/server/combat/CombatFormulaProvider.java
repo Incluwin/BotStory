@@ -692,7 +692,10 @@ public final class CombatFormulaProvider {
         return sourceId == ThunderBreaker.SPARK || sourceId == DawnWarrior.FINAL_ATTACK
                 || sourceId == WindArcher.FINAL_ATTACK
                 // Body Pressure's damage is its touch hit's (55 at level 11); counted here it cut every swing to 55%
-                || sourceId == Aran.BODY_PRESSURE;
+                || sourceId == Aran.BODY_PRESSURE
+                // Shadow Partner's damage (80 at level 30) is the shadow's share of a basic attack, and the shadow's
+                // lines are rolled apart (shadowPartnerPercentage); counted here it cut the thief's own lines to 80%
+                || sourceId == Hermit.SHADOW_PARTNER || sourceId == NightWalker.SHADOW_PARTNER;
     }
 
     /** A combo older than this has lapsed (AranComboHandler.countHit restarts it after 3 s). */

@@ -14,7 +14,9 @@ import client.inventory.WeaponType;
 import constants.skills.Aran;
 import constants.skills.Crusader;
 import constants.skills.DawnWarrior;
+import constants.skills.Hermit;
 import constants.skills.ILMage;
+import constants.skills.NightWalker;
 import constants.skills.ThunderBreaker;
 import constants.skills.WindArcher;
 import org.junit.jupiter.api.Test;
@@ -655,6 +657,19 @@ class CombatFormulaProviderTest {
         when(bot.getAllBuffs()).thenReturn(buffs);
 
         assertEquals(1050, provider.applyCharacterDamageModifiers(1000, bot, 0));
+    }
+
+    @Test
+    void shadowPartnerLeavesTheThiefsOwnLinesAlone() {
+        // its damage (80 at level 30) is the shadow's basic-attack share; summed in, every Hermit, Night Lord and
+        // Night Walker line landed at 80% before the shadow's own lines were added
+        for (int shadowPartner : new int[] {Hermit.SHADOW_PARTNER, NightWalker.SHADOW_PARTNER}) {
+            List<PlayerBuffValueHolder> buffs = List.of(new PlayerBuffValueHolder(0, skillBuff(shadowPartner, 80)));
+            Character bot = mock(Character.class);
+            when(bot.getAllBuffs()).thenReturn(buffs);
+
+            assertEquals(1000, provider.applyCharacterDamageModifiers(1000, bot, 0));
+        }
     }
 
     @Test
