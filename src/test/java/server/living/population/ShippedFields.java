@@ -24,6 +24,16 @@ public final class ShippedFields {
     /** Secluded, Isolated and Deep Inside Mushroom Forest: before the gate, walkable from the Mushroom Forest Field shop. */
     public static final List<Integer> FOREST_BEFORE_THE_GATE = List.of(106020100, 106020200, 106020300);
 
+    /**
+     * Memory Lane 2-5, the Road of Regrets and the Road to Oblivion: each behind a timeQuest gate of the Temple of Time
+     * (quests 3501..3519), which no citizen has opened.
+     */
+    public static final Set<Integer> PAST_THE_TIME_GATES = Set.of(270010200, 270010300, 270010400, 270010500,
+            270020100, 270020200, 270020300, 270020400, 270020500,
+            270030100, 270030200, 270030300, 270030400, 270030500);
+    /** Memory Lane 1: before the first gate, a walk from the Three Doors. */
+    public static final int MEMORY_LANE_1 = 270010100;
+
     private static PopulationContent content;
 
     private ShippedFields() {
