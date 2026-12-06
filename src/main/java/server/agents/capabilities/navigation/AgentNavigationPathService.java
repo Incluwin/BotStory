@@ -1376,6 +1376,10 @@ public final class AgentNavigationPathService {
             int relaxations = 0;
             int openPeak = 1;
             boolean capped = false;
+            // Whether this Agent may take a TELEPORT / FLASH_JUMP edge depends on the edge type alone, so it is asked
+            // once per search: with skill edges on ordinary maps a search meets hundreds of them.
+            Boolean teleportUsable = null;
+            Boolean flashJumpUsable = null;
             Map<Integer, Integer> costToGoal = zeroHeuristic || skillRoute
                     ? Map.of()
                     : graph.costToGoal(targetRegionId);
@@ -1423,7 +1427,21 @@ public final class AgentNavigationPathService {
                     if (!AgentNavigationRouteOverlayPolicy.allows(graph, targetRegionId, edge)) {
                         continue;
                     }
-                    if (!isEdgeUsable(graph, map, skillAgent, edge, shadowSkillEdges)) {
+                    boolean usable;
+                    if (edge.type == AgentNavigationGraph.EdgeType.TELEPORT) {
+                        if (teleportUsable == null) {
+                            teleportUsable = isEdgeUsable(graph, map, skillAgent, edge, shadowSkillEdges);
+                        }
+                        usable = teleportUsable;
+                    } else if (edge.type == AgentNavigationGraph.EdgeType.FLASH_JUMP) {
+                        if (flashJumpUsable == null) {
+                            flashJumpUsable = isEdgeUsable(graph, map, skillAgent, edge, shadowSkillEdges);
+                        }
+                        usable = flashJumpUsable;
+                    } else {
+                        usable = isEdgeUsable(graph, map, skillAgent, edge, shadowSkillEdges);
+                    }
+                    if (!usable) {
                         continue;
                     }
                     edgeChecks++;
