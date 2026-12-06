@@ -157,7 +157,7 @@ public final class MobPhysicsService extends BaseService {
             // A skill that moves monsters (a dash, a push, a pull) puts this one where a player's client would
             Integer landX = monster.isBoss() ? null : server.agents.capabilities.combat.AgentMobDisplacementPolicy
                     .landingX(attacker, acceptedReaction.skillId(), acceptedReaction.originX(),
-                            acceptedReaction.pushDirection(), monsterPosition.x,
+                            acceptedReaction.pushDirection(), acceptedReaction.facingDirection(), monsterPosition.x,
                             java.util.concurrent.ThreadLocalRandom.current().nextDouble());
             int moveDirection = landX == null ? acceptedReaction.pushDirection()
                     : Integer.compare(landX, monsterPosition.x);

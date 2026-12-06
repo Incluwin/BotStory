@@ -55,40 +55,48 @@ public final class AgentMobDisplacementPolicy {
     /**
      * @param originX   where the caster stood when it cast
      * @param towardMob -1 or 1: the side of the caster the monster is on
+     * @param facing    -1 or 1: the way the caster faced. A dash, a push and Snatch go by this, not by the side the
+     *                  monster is on: a wide monster hit by a Rush can stand slightly behind the caster, and it
+     *                  is still thrown forward (seen live 2026-12-06: thrown 440 px backwards before this)
      * @param roll      0..1, for skills that only push on a chance
      * @return the x the monster lands on, or null when the skill moves nothing
      */
-    public static Integer landingX(Character caster, int skillId, int originX, int towardMob, int monsterX, double roll) {
+    public static Integer landingX(Character caster, int skillId, int originX, int towardMob, int facing, int monsterX,
+                                   double roll) {
         Skill skill = skillId <= 0 || caster == null ? null : SkillFactory.getSkill(skillId);
         int level = skill == null ? 0 : caster.getSkillLevel(skill);
-        return level <= 0 ? null : landingX(skillId, skill.getEffect(level), originX, towardMob, monsterX, roll);
+        return level <= 0 ? null : landingX(skillId, skill.getEffect(level), originX, towardMob, facing, monsterX, roll);
     }
 
-    static Integer landingX(int skillId, StatEffect effect, int originX, int towardMob, int monsterX, double roll) {
-        if (effect == null || towardMob == 0) {
+    static Integer landingX(int skillId, StatEffect effect, int originX, int towardMob, int facing, int monsterX,
+                            double roll) {
+        if (facing == 0) {
+            facing = towardMob;
+        }
+        if (effect == null || facing == 0) {
             return null;
         }
         if (THROWING_DASHES.contains(skillId)) {
             int dash = AgentCombatDashPolicy.dashDistancePx(skillId, effect);
-            return dash <= 0 ? null : originX + towardMob * (dash + DASH_THROW_BEYOND_END_PX);
+            return dash <= 0 ? null : originX + facing * (dash + DASH_THROW_BEYOND_END_PX);
         }
         if (skillId == Brawler.BACK_SPIN_BLOW) {
-            return originX + towardMob * BACKSPIN_THROW_PX;   // what it hits stands behind the caster
+            return originX - facing * BACKSPIN_THROW_PX;   // thrown behind the caster
         }
         if (DRAGONS_BREATH.contains(skillId)) {
-            return originX + towardMob * DRAGONS_BREATH_LAND_PX;
+            return originX + facing * DRAGONS_BREATH_LAND_PX;
         }
         if (POWER_KNOCKBACK.contains(skillId)) {
-            return roll < effect.getProp() ? monsterX + towardMob * POWER_KNOCKBACK_PUSH_PX : null;
+            return roll < effect.getProp() ? monsterX + facing * POWER_KNOCKBACK_PUSH_PX : null;
         }
         if (skillId == WindArcher.STORM_BREAK) {
-            return roll < effect.getProp() ? monsterX + towardMob * Math.max(0, effect.getX()) : null;
+            return roll < effect.getProp() ? monsterX + facing * Math.max(0, effect.getX()) : null;
         }
         if (AgentCombatSkillClassifier.isMonsterMagnet(skillId)) {
-            return originX - towardMob * MAGNET_PAST_CASTER_PX;
+            return towardMob == 0 ? null : originX - towardMob * MAGNET_PAST_CASTER_PX;
         }
         if (skillId == Buccaneer.SNATCH) {
-            return originX + towardMob * SNATCH_FRONT_PX;
+            return originX + facing * SNATCH_FRONT_PX;
         }
         return null;
     }
