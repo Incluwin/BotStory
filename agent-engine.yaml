@@ -758,6 +758,10 @@ tuning:
     # Purpose: Controls how strongly magic attack speed grade changes visible movement. Higher values make its effect more noticeable; lower values make movement gentler or less pronounced.
     # Technical: the "attack execution provider" component consumes this as an integer. Domain: component-specific policy value; startup validation rejects missing, blank, or malformed values.
     server.agents.capabilities.combat.AgentAttackExecutionProvider.MAGIC_ATTACK_SPEED_GRADE: '6'
+    # Values: a positive integer; unit: milliseconds. Recommended: 120, the interval a v83 client fires Hurricane and Rapid Fire at while the key is held.
+    # Purpose: How long an Agent waits between two shots of Hurricane (Bowmaster, Wind Archer) or Rapid Fire, so these skills fire several times a second like a player's instead of once a swing.
+    # Technical: AgentAttackExecutionProvider.resolveSkillAttackTiming returns this as the cooldown (half of it as the hit delay) for AgentAttackExecutionProvider.isHeldShotSkill; the attack lock counts it in MOVEMENT_TICK_MS steps, so 120 lands a shot every 150 ms at the 50 ms tick. Read once at class load.
+    server.agents.capabilities.combat.AgentAttackExecutionProvider.HELD_SHOT_INTERVAL_MS: '120'
     # Values: a finite non-negative number. Recommended: 0.45-1.8 around the tested baseline 0.9; benchmark or observe behavior before moving outside this band.
     # Purpose: Controls how long Agents wait or remain in accuracy hit threshold. Higher values make the pause or activity last longer; lower values make them move on sooner.
     # Technical: the "buff service" component consumes this as a decimal number. Domain: non-negative count, capacity, or threshold unless the owning component documents a sentinel.

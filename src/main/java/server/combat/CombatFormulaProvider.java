@@ -40,7 +40,6 @@ import constants.skills.Crusader;
 import constants.skills.DarkKnight;
 import constants.skills.DawnWarrior;
 import constants.skills.Hero;
-import constants.skills.Marauder;
 import constants.skills.Paladin;
 import constants.skills.WhiteKnight;
 import net.server.PlayerBuffValueHolder;
@@ -597,8 +596,37 @@ public final class CombatFormulaProvider {
     }
 
     /**
-     * Character-level damage multipliers shared with parseDamage.
-     * Intentionally matches parseDamage anti-cheat headrooms (Berserk unconditional, etc.).
+     * The most one hit of a physical summon deals: (main stat x 2.5 + secondary stat) x the summon's attack / 100, the
+     * main stat DEX for bowmen and gunslingers, LUK for thieves, STR otherwise. This is the formula players have long
+     * documented for v83 (a level 30 Phoenix, attack 550, tops out near 12k at 900 DEX); it has not been read out of
+     * the client. Never above {@code cap} ({@link net.server.channel.handlers.SummonDamageHandler#maxDamage}), which is
+     * the anti-cheat ceiling and about ten times this: rolled from the ceiling, a Silver Hawk dealt 27% of a Bowmaster
+     * Agent's damage from 4% of its casts (live arena 2026-12-05). A magic summon ({@code summonEffect.getWatk() == 0})
+     * keeps the ceiling, which already is a spell's damage at the summon's magic attack.
+     */
+    public int summonMaxDamage(Character chr, StatEffect summonEffect, int cap) {
+        if (chr == null || summonEffect == null || summonEffect.getWatk() == 0) {
+            return cap;
+        }
+        Job job = chr.getJob();
+        int main;
+        int secondary;
+        if (job.isA(Job.BOWMAN) || job.isA(Job.GUNSLINGER) || job.isA(Job.WINDARCHER1)) {
+            main = chr.getTotalDex();
+            secondary = chr.getTotalStr();
+        } else if (job.isA(Job.THIEF) || job.isA(Job.NIGHTWALKER1)) {
+            main = chr.getTotalLuk();
+            secondary = chr.getTotalDex();
+        } else {
+            main = chr.getTotalStr();
+            secondary = chr.getTotalDex();
+        }
+        return (int) Math.min(cap, Math.max(1L, Math.round((main * 2.5d + secondary) * summonEffect.getWatk() / 100.0d)));
+    }
+
+    /**
+     * Character-level damage multipliers, after parseDamage's (Combo, damage buffs, Berserk). A full Energy bar is the
+     * one parseDamage headroom not taken over: see below.
      */
     public long applyCharacterDamageModifiers(long damage, Character chr, int skillId) {
         Integer comboBuff = chr.getBuffedValue(BuffStat.COMBO);
@@ -628,17 +656,10 @@ public final class CombatFormulaProvider {
                 }
             }
         }
-        if (chr.getEnergyBar() == 15000) {
-            int energyChargeId = chr.isCygnus() ? ThunderBreaker.ENERGY_CHARGE : Marauder.ENERGY_CHARGE;
-            Skill energySkill = SkillFactory.getSkill(energyChargeId);
-            if (energySkill != null) {
-                int lvl = chr.getSkillLevel(energySkill);
-                if (lvl > 0) {
-                    // Integer division matches parseDamage headroom exactly
-                    damage *= (100 + energySkill.getEffect(lvl).getDamage()) / 100;
-                }
-            }
-        }
+        // A full Energy bar adds nothing here. Energy Charge's damage (200 at level 40, the same in an unedited
+        // Skill.wz) is its body attack's, and its weapon attack is already in the total. parseDamage allows
+        // (100 + damage) / 100 = x3 as anti-cheat headroom; rolled as real damage it tripled every hit of a charged
+        // Marauder, Buccaneer or Thunder Breaker bot (Barrage 50k a cast without the bar, 174k with it, 2026-09-23).
         int bonusDmgBuff = 100;
         for (PlayerBuffValueHolder pbvh : chr.getAllBuffs()) {
             if (procBuff(pbvh.effect)) {

@@ -671,6 +671,46 @@ class CombatFormulaProviderTest {
         assertEquals(2.0, max.critMultiplier(), 1e-9);
     }
 
+    @Test
+    void aFullEnergyBarAddsNothingToTheSwing() {
+        // parseDamage's x3 is anti-cheat headroom: Energy Charge's damage is its body attack's
+        Character bot = mock(Character.class);
+        when(bot.getAllBuffs()).thenReturn(List.of());
+        when(bot.getEnergyBar()).thenReturn(15000);
+        when(bot.getSkillLevel(constants.skills.Marauder.ENERGY_CHARGE)).thenReturn(40);
+
+        assertEquals(1000, provider.applyCharacterDamageModifiers(1000, bot, 0));
+    }
+
+    @Test
+    void aPhysicalSummonHitsByItsOwnAttackNotByTheAntiCheatCeiling() {
+        StatEffect phoenix = mock(StatEffect.class);
+        when(phoenix.getWatk()).thenReturn((short) 550);
+        Character bowmaster = mock(Character.class);
+        when(bowmaster.getJob()).thenReturn(Job.BOWMASTER);
+        when(bowmaster.getTotalDex()).thenReturn(900);
+        when(bowmaster.getTotalStr()).thenReturn(4);
+
+        assertEquals(12397, provider.summonMaxDamage(bowmaster, phoenix, 150_000)); // (900 x 2.5 + 4) x 5.5
+        assertEquals(9000, provider.summonMaxDamage(bowmaster, phoenix, 9000));     // never above the ceiling
+
+        Character nightWalker = mock(Character.class);
+        when(nightWalker.getJob()).thenReturn(Job.NIGHTWALKER2);
+        when(nightWalker.getTotalLuk()).thenReturn(300);
+        when(nightWalker.getTotalDex()).thenReturn(60);
+        StatEffect darkness = mock(StatEffect.class);
+        when(darkness.getWatk()).thenReturn((short) 100);
+        assertEquals(810, provider.summonMaxDamage(nightWalker, darkness, 150_000));
+    }
+
+    @Test
+    void aMagicSummonKeepsTheCeiling() {
+        StatEffect bahamut = mock(StatEffect.class);
+        when(bahamut.getWatk()).thenReturn((short) 0);
+
+        assertEquals(11_500, provider.summonMaxDamage(mock(Character.class), bahamut, 11_500));
+    }
+
     private static StatEffect skillBuff(int skillId, int damage) {
         StatEffect effect = mock(StatEffect.class);
         when(effect.isSkill()).thenReturn(true);

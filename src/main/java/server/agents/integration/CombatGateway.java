@@ -34,7 +34,10 @@ public interface CombatGateway {
     boolean dispatchSummonAttack(Character agent, int summonObjectId, boolean facingLeft,
                                  java.util.List<SummonHit> hits, int packetTimestamp);
 
-    /** The most one hit of this summon may deal for the Agent: the server's cap on summon damage. */
+    /**
+     * The most one hit of this summon deals for the Agent: the summon's own damage, never above the server's cap on
+     * summon damage.
+     */
     int summonMaxDamage(Character agent, int summonSkillId, int summonSkillLevel);
 
     /** Monster Magnet: the special move carries the pulled monsters' object ids. */

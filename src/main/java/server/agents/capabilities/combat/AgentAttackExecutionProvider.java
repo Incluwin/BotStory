@@ -600,6 +600,9 @@ public final class AgentAttackExecutionProvider {
 
     public static SkillAttackTiming resolveSkillAttackTiming(Skill skill, String action, Character bot,
                                                       BasicAttackData fallbackAttackData) {
+        if (skill != null && isHeldShotSkill(skill.getId())) {
+            return new SkillAttackTiming(defaultHitDelayMs(HELD_SHOT_INTERVAL_MS), toCooldownMs(HELD_SHOT_INTERVAL_MS));
+        }
         int fallbackHitDelayMs = fallbackAttackData != null ? fallbackAttackData.hitDelayMs() : defaultHitDelayMs(600);
         int fallbackCooldownMs = fallbackAttackData != null ? fallbackAttackData.cooldownMs() : toCooldownMs(600);
         return resolveSkillAttackTiming(action, resolveWeaponAttackProfile(bot), resolveSkillAttackDelayMillis(skill),
@@ -784,10 +787,23 @@ public final class AgentAttackExecutionProvider {
         return AgentProjectileHitbox.clientProjectileHitBox(bot, facingLeft, 1.0f);
     }
 
+    private static final int HELD_SHOT_INTERVAL_MS = config.AgentTuning.intValue("server.agents.capabilities.combat.AgentAttackExecutionProvider.HELD_SHOT_INTERVAL_MS");
+    private static final java.util.Set<Integer> HELD_SHOT_SKILL_IDS = java.util.Set.of(
+            constants.skills.Bowmaster.HURRICANE, constants.skills.WindArcher.HURRICANE, constants.skills.Corsair.RAPID_FIRE);
+
     /**
-     * The charge a keydown skill costs before it lands. The body action a skill borrows is a
-     * short cast, so without this an Agent fires Big Bang or Hurricane about once a second -
-     * a rate no player can reach, which makes the skill look far stronger than it plays.
+     * Hurricane and Rapid Fire: the key is held and the client fires shot after shot, several a second, each its own
+     * attack packet. Timed as a swing with the keydown charge before every shot they fired about once a second (13
+     * Hurricane shots in 12 s, 23k dps beside Strafe's 63k, live arena 2026-12-05), a third-job attack's worth or less.
+     */
+    public static boolean isHeldShotSkill(int skillId) {
+        return HELD_SHOT_SKILL_IDS.contains(skillId);
+    }
+
+    /**
+     * The charge a keydown skill costs before it lands (Big Bang, Piercing Arrow). The body action a skill borrows is
+     * a short cast, so without this an Agent fires Big Bang about once a second - a rate no player can reach, which
+     * makes the skill look far stronger than it plays. The held shots ({@link #isHeldShotSkill}) are timed apart.
      */
     private static int resolveSkillChargeMillis(Skill skill) {
         if (skill == null) {

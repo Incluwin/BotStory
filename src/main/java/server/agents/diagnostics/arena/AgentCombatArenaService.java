@@ -957,7 +957,7 @@ public final class AgentCombatArenaService {
                 continue;   // the scorer's own choice mixes skills; per-skill timing says nothing
             }
             Skill skill = SkillFactory.getSkill(trial.skillId());
-            if (skill != null) {
+            if (skill != null && !AgentAttackExecutionProvider.isHeldShotSkill(trial.skillId())) { // a held shot's keydown is paid once
                 int floorMs = skill.getAnimationTime() + skill.getKeydownTime();
                 if (ArenaAnomalyChecks.castRateImpossible(trial.attacks(), trial.seconds(), floorMs, CAST_RATE_TOLERANCE)) {
                     reported.add(trial.skillName() + " was cast every "

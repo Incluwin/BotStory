@@ -96,7 +96,9 @@ public enum CosmicCombatGateway implements CombatGateway {
         if (agent == null || skill == null || summonSkillLevel <= 0) {
             return 0;
         }
-        return net.server.channel.handlers.SummonDamageHandler.maxDamage(skill.getEffect(summonSkillLevel), agent);
+        server.StatEffect effect = skill.getEffect(summonSkillLevel);
+        return server.combat.CombatFormulaProvider.getInstance().summonMaxDamage(agent, effect,
+                net.server.channel.handlers.SummonDamageHandler.maxDamage(effect, agent));
     }
 
     @Override
