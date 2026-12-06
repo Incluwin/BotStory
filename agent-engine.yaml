@@ -280,7 +280,7 @@ agent:
     # Values: a comma-separated IGN allowlist; an empty string means nobody. Recommended: keep the list minimal and grant only the narrowest required authority (tested baseline Kiwi).
     # Purpose: Lists the character names used for authority administrator names. Separate multiple names with commas; an empty value grants the role to nobody.
     # Technical: the Agent engine deployment configuration consumes this as a text. Domain: non-negative count, capacity, or threshold unless the owning component documents a sentinel.
-    AGENT_AUTHORITY_ADMINISTRATOR_NAMES: Jevelopers,Reluctant
+    AGENT_AUTHORITY_ADMINISTRATOR_NAMES: Jevelopers,Reluctant,Swordy
     # Values: a comma-separated IGN allowlist; an empty string means nobody. Recommended: keep the list minimal and grant only the narrowest required authority (tested baseline empty).
     # Purpose: Lists the character names used for authority operator names. Separate multiple names with commas; an empty value grants the role to nobody.
     # Technical: the Agent engine deployment configuration consumes this as a text. Domain: component-specific policy value; startup validation rejects missing, blank, or malformed values.
