@@ -1348,8 +1348,9 @@ public final class AgentNavigationGraphService {
 
     /** Where a Flash Jump from here would land, or null (same simulation the graph's FLASH_JUMP edges use). */
     static Point flashJumpLandingPoint(MapleMap map, Point from, int direction, AgentMovementProfile profile,
-                                       double reach) {
-        AgentJumpLanding landing = AgentJumpProbeService.simulateFlashJumpLanding(map, from, direction, profile, reach);
+                                       double reach, double lift) {
+        AgentJumpLanding landing = AgentJumpProbeService.simulateFlashJumpLanding(
+                map, from, direction, profile, reach, lift);
         return landing == null ? null : landing.point();
     }
 

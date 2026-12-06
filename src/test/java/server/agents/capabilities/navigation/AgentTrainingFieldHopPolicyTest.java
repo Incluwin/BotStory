@@ -90,16 +90,36 @@ class AgentTrainingFieldHopPolicyTest {
     }
 
     @Test
-    void flashJumpReachFollowsTheLevelsMeasuredInTheClient() {
-        // adds about 60 px at level 1, 100 px at level 10, 170 px at level 20
-        org.junit.jupiter.api.Assertions.assertEquals(60.0 / 170.0,
+    void flashJumpHopCarriesWhatAPlayersDoesAtEachLevel() {
+        // a player's jump with Flash Jump pressed at the top, launch to landing on flat ground, from the client's
+        // own movement packets: about 180 px at level 1, 227 px at level 10, 311 px at level 20
+        server.maps.MapleMap map = AgentNavigationMapLoader.loadMapGeometry(910000022);
+        java.awt.Point from = new java.awt.Point(900, 94);
+        int[][] expected = {{1, 180}, {10, 227}, {20, 311}, {30, 311}};
+        for (int[] row : expected) {
+            java.awt.Point landing = AgentNavigationGraphService.flashJumpLandingPoint(map, from, -1,
+                    new server.agents.capabilities.movement.AgentMovementProfile(100, 100),
+                    server.agents.capabilities.movement.AgentMovementSkillConfig.flashJumpReach(row[0]),
+                    server.agents.capabilities.movement.AgentMovementSkillConfig.flashJumpLift(row[0]));
+            org.junit.jupiter.api.Assertions.assertNotNull(landing);
+            org.junit.jupiter.api.Assertions.assertEquals(row[1], from.x - landing.x, 15.0, "level " + row[0]);
+        }
+    }
+
+    @Test
+    void flashJumpImpulseSharesAreTheClientsAtTheMeasuredLevels() {
+        org.junit.jupiter.api.Assertions.assertEquals(350.0 / 550.0,
                 server.agents.capabilities.movement.AgentMovementSkillConfig.flashJumpReach(1), 1e-9);
-        org.junit.jupiter.api.Assertions.assertEquals(100.0 / 170.0,
+        org.junit.jupiter.api.Assertions.assertEquals(430.0 / 550.0,
                 server.agents.capabilities.movement.AgentMovementSkillConfig.flashJumpReach(10), 1e-9);
         org.junit.jupiter.api.Assertions.assertEquals(1.0,
                 server.agents.capabilities.movement.AgentMovementSkillConfig.flashJumpReach(20), 1e-9);
+        org.junit.jupiter.api.Assertions.assertEquals(250.0 / 350.0,
+                server.agents.capabilities.movement.AgentMovementSkillConfig.flashJumpLift(1), 1e-9);
+        org.junit.jupiter.api.Assertions.assertEquals(290.0 / 350.0,
+                server.agents.capabilities.movement.AgentMovementSkillConfig.flashJumpLift(10), 1e-9);
         org.junit.jupiter.api.Assertions.assertEquals(1.0,
-                server.agents.capabilities.movement.AgentMovementSkillConfig.flashJumpReach(30), 1e-9);
+                server.agents.capabilities.movement.AgentMovementSkillConfig.flashJumpLift(20), 1e-9);
     }
 
     private static MockedStatic<client.SkillFactory> skillCosting(int skillId, int mp) {

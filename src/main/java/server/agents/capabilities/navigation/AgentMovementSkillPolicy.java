@@ -122,6 +122,12 @@ public final class AgentMovementSkillPolicy {
         return skillId == 0 ? 1.0 : AgentMovementSkillConfig.flashJumpReach(agent.getSkillLevel(skillId));
     }
 
+    /** The upward share of a mastered Flash Jump's impulse at this Agent's skill level (0..1). */
+    static double flashJumpLift(Character agent) {
+        int skillId = skillId(agent, AgentNavigationGraph.EdgeType.FLASH_JUMP);
+        return skillId == 0 ? 1.0 : AgentMovementSkillConfig.flashJumpLift(agent.getSkillLevel(skillId));
+    }
+
     /** A hop is for a walk at about the Agent's own height; another level is the route's business. */
     static int hopHeightTolerancePx() {
         return AgentMovementSkillConfig.TELEPORT_Y_SNAP_PX;

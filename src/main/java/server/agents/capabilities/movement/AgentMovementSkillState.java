@@ -12,6 +12,7 @@ public final class AgentMovementSkillState {
     private boolean flashJumpPending;
     private boolean flashJumpFired;
     private double flashJumpReach = 1.0;
+    private double flashJumpLift = 1.0;
     private long lastShadowLogAtMs;
 
     public long nextCastAtMs() {
@@ -39,6 +40,15 @@ public final class AgentMovementSkillState {
         this.flashJumpReach = Math.clamp(flashJumpReach, 0.0, 1.0);
     }
 
+    /** The upward share of the mastered impulse; 1.0 for a graph edge. */
+    public double flashJumpLift() {
+        return flashJumpLift;
+    }
+
+    public void setFlashJumpLift(double flashJumpLift) {
+        this.flashJumpLift = Math.clamp(flashJumpLift, 0.0, 1.0);
+    }
+
     public boolean flashJumpFired() {
         return flashJumpFired;
     }
@@ -59,5 +69,6 @@ public final class AgentMovementSkillState {
         flashJumpPending = false;
         flashJumpFired = false;
         flashJumpReach = 1.0;
+        flashJumpLift = 1.0;
     }
 }

@@ -27,14 +27,24 @@ public final class AgentMovementSkillConfig {
     public static final int MASTER_LEVEL = 20;
 
     /**
-     * How far a Flash Jump of this level carries compared with a mastered one. Measured in the client on
-     * 2026-12-06: it adds about 60 px at level 1, 100 px at level 10 and 170 px at level 20.
+     * The client's Flash Jump impulse by skill level, read from its own movement packets on 2026-12-06 (the values
+     * are in the client, not in Skill.wz): 350 px/s sideways and 250 up at level 1, 430 and 290 at level 10, 550
+     * and 350 at level 20. The graph's arc is the level-20 one, so these are shares of it; levels in between are
+     * interpolated.
      */
     public static double flashJumpReach(int level) {
+        return interpolate(level, 350.0, 430.0, 550.0) / 550.0;
+    }
+
+    /** The upward share of the level-20 impulse (see {@link #flashJumpReach}). */
+    public static double flashJumpLift(int level) {
+        return interpolate(level, 250.0, 290.0, 350.0) / 350.0;
+    }
+
+    private static double interpolate(int level, double atOne, double atTen, double atMaster) {
         int clamped = Math.clamp(level, 1, MASTER_LEVEL);
-        double px = clamped <= 10 ? 60.0 + (clamped - 1) * (100.0 - 60.0) / 9.0
-                : 100.0 + (clamped - 10) * (170.0 - 100.0) / 10.0;
-        return px / 170.0;
+        return clamped <= 10 ? atOne + (clamped - 1) * (atTen - atOne) / 9.0
+                : atTen + (clamped - 10) * (atMaster - atTen) / 10.0;
     }
 
     public static final int TELEPORT_RANGE_PX = config.AgentTuning.intValue(

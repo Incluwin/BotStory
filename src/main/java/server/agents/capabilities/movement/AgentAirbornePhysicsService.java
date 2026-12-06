@@ -198,7 +198,7 @@ public final class AgentAirbornePhysicsService {
                         * skillState.flashJumpReach() * tickSeconds));
         AgentMovementPhysicsStateRuntime.setAirSteerVelocityX(entry, 0.0);
         AgentMovementPhysicsStateRuntime.setVerticalVelocity(entry,
-                -AgentMovementSkillConfig.FLASH_JUMP_UPWARD_SPEED_PXS * tickSeconds);
+                -AgentMovementSkillConfig.FLASH_JUMP_UPWARD_SPEED_PXS * (float) skillState.flashJumpLift() * tickSeconds);
         AgentMovementPhysicsStateRuntime.setFixedAirArc(entry, true);
         skillState.setFlashJumpPending(false);
         skillState.setFlashJumpFired(true);
