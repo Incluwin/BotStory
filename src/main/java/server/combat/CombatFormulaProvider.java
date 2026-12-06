@@ -26,6 +26,7 @@ import constants.skills.Gunslinger;
 import constants.skills.Hermit;
 import constants.skills.Hunter;
 import constants.skills.ILMage;
+import constants.skills.Marksman;
 import constants.skills.NightLord;
 import constants.skills.NightWalker;
 import constants.skills.Page;
@@ -288,6 +289,11 @@ public final class CombatFormulaProvider {
     public AbstractDealDamageHandler.AttackTarget makeTarget(Character bot, Monster monster, int hits,
                                                       int skillId, DamageProfile damageProfile, int hitDelayMs) {
         int normalizedHitDelay = Math.max(0, Math.min(Short.MAX_VALUE, hitDelayMs));
+        if (skillId == Marksman.SNIPE) {
+            // rolled from the bow like any shot, a bot's Snipe dealt a basic attack's damage once every four seconds
+            return new AbstractDealDamageHandler.AttackTarget((short) normalizedHitDelay,
+                    rollDamageLines(Math.max(1, hits), SNIPE_MIN_DAMAGE, SNIPE_MAX_DAMAGE, 1.0d));
+        }
         if (damageProfile.alwaysHit()) {
             boolean shadowPartner = hits > 1 && bot.getBuffEffect(BuffStat.SHADOWPARTNER) != null;
             int mainHits = shadowPartner ? hits / 2 : hits;
@@ -379,6 +385,9 @@ public final class CombatFormulaProvider {
         int normalizedHits = Math.max(0, hits);
         if (normalizedHits == 0 || damageProfile == null) {
             return 0.0d;
+        }
+        if (skillId == Marksman.SNIPE) {
+            return averageDamage(SNIPE_MIN_DAMAGE, SNIPE_MAX_DAMAGE) * normalizedHits;
         }
         if (damageProfile.alwaysHit()) {
             return averageDamage(damageProfile.minDamage(), damageProfile.maxDamage()) * normalizedHits;
@@ -635,12 +644,12 @@ public final class CombatFormulaProvider {
             int advComboId = chr.isCygnus() ? DawnWarrior.ADVANCED_COMBO : Hero.ADVANCED_COMBO;
             if (comboBuff > 6) {
                 StatEffect ceffect = SkillFactory.getSkill(advComboId).getEffect(chr.getSkillLevel(advComboId));
-                damage = (long) Math.floor(damage * (ceffect.getDamage() + 50) / 100 + 0.20 + (comboBuff - 5) * 0.04);
+                damage = (long) Math.floor(damage * comboMultiplier(comboBuff, 0, 0, ceffect.getDamage()));
             } else {
                 int skillLv = chr.getSkillLevel(comboId);
                 if (skillLv > 0) {
                     StatEffect ceffect = SkillFactory.getSkill(comboId).getEffect(skillLv);
-                    damage = (long) Math.floor(damage * (ceffect.getDamage() + 50) / 100 + Math.floor((comboBuff - 1) * (skillLv / 6)) / 100);
+                    damage = (long) Math.floor(damage * comboMultiplier(comboBuff, skillLv, ceffect.getDamage(), 0));
                 }
             }
             if (GameConstants.isFinisherSkill(skillId)) {
@@ -672,13 +681,43 @@ public final class CombatFormulaProvider {
         }
         int berserkLvl = chr.getSkillLevel(DarkKnight.BERSERK);
         if (berserkLvl > 0) {
-            int hpThreshold = SkillFactory.getSkill(DarkKnight.BERSERK).getEffect(berserkLvl).getX();
-            if (chr.getHp() * 100 / chr.getCurrentMaxHp() < hpThreshold) {
-                damage *= 2;
+            StatEffect berserk = SkillFactory.getSkill(DarkKnight.BERSERK).getEffect(berserkLvl);
+            if (chr.getHp() * 100 / chr.getCurrentMaxHp() < berserk.getX()) {
+                damage = berserkDamage(damage, berserk.getDamage());
             }
         }
         return damage;
     }
+
+    /**
+     * The Combo multiplier of {@code comboBuff} (orbs + 1). No orb, no bonus. Up to five orbs it is Combo Attack's
+     * damage plus the orbs' share; from six on (Advanced Combo) Advanced Combo's damage + 20 + 4 for each count above
+     * five. Measured in the client 2026-12-06 (level 160, Combo 30 + Advanced Combo 30, full orbs): x1.9 of an
+     * unbuffed swing over 19 swings, and x1.0 on the swing before the first orb. parseDamage adds 50 to the damage as
+     * anti-cheat headroom, and its damage-buff sum counts Combo Attack's 120 again: rolled as real damage that was
+     * x2.4. The counts in between are the same formula without the headroom, not measured one by one.
+     */
+    static double comboMultiplier(int comboBuff, int comboLevel, int comboDamage, int advancedComboDamage) {
+        if (comboBuff <= 1) {
+            return 1.0d;
+        }
+        if (comboBuff > 6) {
+            return (advancedComboDamage + 20 + (comboBuff - 5) * 4) / 100.0d;
+        }
+        return (comboDamage + (comboBuff - 1) * (comboLevel / 6)) / 100.0d;
+    }
+
+    /**
+     * Berserk adds its level's damage (32 at level 1, 100 at level 30). parseDamage doubles for any level as
+     * anti-cheat headroom; rolled as real damage, the first point of Berserk was worth all thirty.
+     */
+    static long berserkDamage(long damage, int berserkDamagePercent) {
+        return damage * (100 + Math.max(0, berserkDamagePercent)) / 100;
+    }
+
+    /** Snipe's fixed line, as AbstractDealDamageHandler sets a player's: 195,000 to 199,999 whatever the stats. */
+    static final int SNIPE_MIN_DAMAGE = 195_000;
+    static final int SNIPE_MAX_DAMAGE = 199_999;
 
     /**
      * A buff whose damage is its own proc's (Spark, the Cygnus Final Attacks): the client applies it to the proc's hit,
@@ -691,6 +730,8 @@ public final class CombatFormulaProvider {
         int sourceId = effect.getSourceId();
         return sourceId == ThunderBreaker.SPARK || sourceId == DawnWarrior.FINAL_ATTACK
                 || sourceId == WindArcher.FINAL_ATTACK
+                // Combo Attack's damage is the orbs' base, which comboMultiplier already applies
+                || sourceId == Crusader.COMBO || sourceId == DawnWarrior.COMBO
                 // Body Pressure's damage is its touch hit's (55 at level 11); counted here it cut every swing to 55%
                 || sourceId == Aran.BODY_PRESSURE
                 // Shadow Partner's damage (80 at level 30) is the shadow's share of a basic attack, and the shadow's

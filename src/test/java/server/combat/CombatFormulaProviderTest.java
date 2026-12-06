@@ -640,7 +640,7 @@ class CombatFormulaProviderTest {
     void anOrdinaryDamageBuffStillRaisesTheSwing() {
         List<PlayerBuffValueHolder> buffs = List.of(
                 new PlayerBuffValueHolder(0, skillBuff(ThunderBreaker.SPARK, 120)),
-                new PlayerBuffValueHolder(0, skillBuff(Crusader.COMBO, 110)));
+                new PlayerBuffValueHolder(0, skillBuff(Aran.SNOW_CHARGE, 110)));
         Character bot = mock(Character.class);
         when(bot.getAllBuffs()).thenReturn(buffs);
 
@@ -684,6 +684,48 @@ class CombatFormulaProviderTest {
         CombatFormulaProvider.CritProfile max = CombatFormulaProvider.comboCritical(10, 6, 10, 150);
         assertEquals(0.60, max.critChance(), 1e-9);
         assertEquals(2.0, max.critMultiplier(), 1e-9);
+    }
+
+    @Test
+    void comboAttacksOwnDamageIsNotCountedAgainAsADamageBuff() {
+        List<PlayerBuffValueHolder> buffs = List.of(
+                new PlayerBuffValueHolder(0, skillBuff(Crusader.COMBO, 120)),
+                new PlayerBuffValueHolder(0, skillBuff(DawnWarrior.COMBO, 120)));
+        Character bot = mock(Character.class);
+        when(bot.getAllBuffs()).thenReturn(buffs);
+
+        assertEquals(1000, provider.applyCharacterDamageModifiers(1000, bot, 0));
+    }
+
+    @Test
+    void comboMultipliesByWhatTheClientDeals() {
+        // comboBuff is orbs + 1. No orb: nothing (the client's first swing after the cast is an unbuffed one)
+        assertEquals(1.0, CombatFormulaProvider.comboMultiplier(1, 30, 120, 0), 1e-9);
+        // Combo Attack 30 (damage 120): five points an orb
+        assertEquals(1.25, CombatFormulaProvider.comboMultiplier(2, 30, 120, 0), 1e-9);
+        assertEquals(1.45, CombatFormulaProvider.comboMultiplier(6, 30, 120, 0), 1e-9);
+        // Advanced Combo 30 (damage 150) at ten orbs: measured x1.9 in the client, where parseDamage's headroom gave x2.4
+        assertEquals(1.94, CombatFormulaProvider.comboMultiplier(11, 30, 120, 150), 1e-9);
+        assertEquals(1.78, CombatFormulaProvider.comboMultiplier(7, 30, 120, 150), 1e-9);
+    }
+
+    @Test
+    void berserkAddsItsLevelsDamageNotADoublingAtEveryLevel() {
+        assertEquals(1320, CombatFormulaProvider.berserkDamage(1000, 32));  // level 1
+        assertEquals(1700, CombatFormulaProvider.berserkDamage(1000, 70));  // level 20
+        assertEquals(2000, CombatFormulaProvider.berserkDamage(1000, 100)); // level 30
+    }
+
+    @Test
+    void snipeDealsItsFixedLineWhateverTheBowRolls() {
+        Character bot = mock(Character.class);
+        CombatFormulaProvider.DamageProfile bowShot = new CombatFormulaProvider.DamageProfile(900, 1100, false, false);
+
+        for (int i = 0; i < 50; i++) {
+            int line = provider.makeTarget(bot, null, 1, constants.skills.Marksman.SNIPE, bowShot, 0).damageLines().get(0);
+            org.junit.jupiter.api.Assertions.assertTrue(line >= 195_000 && line <= 199_999, "line " + line);
+        }
+        assertEquals(197_499.5, provider.estimateExpectedDamage(bot, null, 1, constants.skills.Marksman.SNIPE, bowShot), 1e-6);
     }
 
     @Test
