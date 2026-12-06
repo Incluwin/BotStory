@@ -162,7 +162,10 @@ public final class MobSimulationSession {
         // renews the Agent aggro lease and may update which Agent is being chased afterwards.
         lastAcceptedHitNanos = Math.max(lastAcceptedHitNanos, nowNanos);
         generation++;
-        if (serverCombatActionActive(nowNanos) || reactionAlreadyInProgress) {
+        // A skill that moves the monster (a dash, a push, a pull) still moves it while it staggers from an
+        // earlier hit: a player's client does, and live 3 of 13 Corkscrew Blow and Snatch casts moved nothing
+        // (2026-12-06). An ordinary hit still cannot stack a second knock-back.
+        if (serverCombatActionActive(nowNanos) || (reactionAlreadyInProgress && pushDistancePx <= 0.0)) {
             return generation;
         }
         pendingDamage = Math.max(0, damage);

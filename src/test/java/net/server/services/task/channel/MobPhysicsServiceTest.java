@@ -556,6 +556,25 @@ class MobPhysicsServiceTest {
     }
 
     @Test
+    void aDisplacementStillMovesAMonsterThatIsStaggeringFromAnEarlierHit() {
+        Fixture fixture = fixture(true, 1);   // every hit knocks it back
+        long start = System.nanoTime();
+        assertTrue(service.acceptedHit(fixture.agent, fixture.monster, 10, 0));
+        service.tickForTest(start + 100_000_000L);
+        MobSimulationSession session = service.sessionForTest(fixture.monster);
+        assertTrue(session.reactionInProgress(), "still in the first hit's knock-back");
+        double before = session.body().x();
+
+        session.acceptHit(fixture.agent, 10, 0, 1, start + 100_000_000L, 0.0);     // an ordinary hit: ignored
+        session.acceptHit(fixture.agent, 10, 0, 1, start + 100_000_000L, 150.0);   // a dash: 150 px on
+        for (long ms = 150; ms <= 400; ms += 50) {   // one tick only catches up a few physics steps
+            service.tickForTest(start + ms * 1_000_000L);
+        }
+
+        assertEquals(before + 150.0, session.body().x(), 25.0);
+    }
+
+    @Test
     void aPullMovesTheMonsterTheGivenDistanceTowardTheLandingSpot() {
         Fixture fixture = fixture(true, 1000);   // too sturdy for an ordinary knock-back
         assertTrue(service.acceptedHit(fixture.agent, fixture.monster, 10, 0));
