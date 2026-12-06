@@ -52,11 +52,32 @@ public final class AgentCombatDebuffRuntime {
             if (oids.isEmpty()) {
                 return DebuffResult.NO_TARGETS;
             }
-            return AgentCombatGatewayRuntime.combat().dispatchMonsterMagnet(bot, skillId, level, timestamp, oids)
-                    ? DebuffResult.CAST : DebuffResult.DISPATCH_FAILED;
+            if (!AgentCombatGatewayRuntime.combat().dispatchMonsterMagnet(bot, skillId, level, timestamp, oids)) {
+                return DebuffResult.DISPATCH_FAILED;
+            }
+            pullToCaster(bot, skillId, oids);
+            return DebuffResult.CAST;
         }
         return AgentCombatGatewayRuntime.combat().dispatchSummonSpecialMove(bot, skillId, level, timestamp)
                 ? DebuffResult.CAST : DebuffResult.DISPATCH_FAILED;
+    }
+
+    /** The pull itself: a player's client drags the monsters in, an Agent has none (AgentMobDisplacementPolicy). */
+    private static void pullToCaster(Character bot, int skillId, List<Integer> oids) {
+        Point origin = bot.getPosition();
+        if (origin == null || bot.getMap() == null) {
+            return;
+        }
+        for (int oid : oids) {
+            Monster monster = bot.getMap().getMonsterByOid(oid);
+            if (monster == null || monster.getPosition() == null) {
+                continue;
+            }
+            int towardMob = monster.getPosition().x >= origin.x ? 1 : -1;
+            server.agents.capabilities.mobcontrol.AgentMobReactionRouter.acceptedHit(bot, monster, 0,
+                    new server.integration.MobHitReactionContext(0L, towardMob, origin.x, skillId,
+                            server.integration.MobHitReactionContext.DirectionSource.CAST_FACING));
+        }
     }
 
     private static List<Integer> magnetTargets(Character bot, int mobCount) {

@@ -543,6 +543,33 @@ class MobPhysicsServiceTest {
         assertEquals(0, service.activeSessionCountForTest());
     }
 
+    @Test
+    void monsterMagnetIsAcceptedWithoutDamageWhileAnOrdinaryZeroHitIsNot() {
+        Fixture plain = fixture(true, 1);
+        assertFalse(service.acceptedHit(plain.agent, plain.monster, 0, 0));
+
+        Fixture magnet = fixture(true, 1);
+        assertTrue(service.acceptedHit(magnet.agent, magnet.monster, 0,
+                new server.integration.MobHitReactionContext(0L, 1, -100, constants.skills.Hero.MONSTER_MAGNET,
+                        server.integration.MobHitReactionContext.DirectionSource.CAST_FACING)));
+        assertEquals(1, service.activeSessionCountForTest());
+    }
+
+    @Test
+    void aPullMovesTheMonsterTheGivenDistanceTowardTheLandingSpot() {
+        Fixture fixture = fixture(true, 1000);   // too sturdy for an ordinary knock-back
+        assertTrue(service.acceptedHit(fixture.agent, fixture.monster, 10, 0));
+        long start = System.nanoTime();
+        service.tickForTest(start + 600_000_000L);
+        MobSimulationSession session = service.sessionForTest(fixture.monster);
+        double before = session.body().x();
+
+        session.acceptHit(fixture.agent, 0, 0, 1, start + 600_000_000L, 80.0);   // 80 px to the right
+        service.tickForTest(start + 900_000_000L);
+
+        assertEquals(before + 80.0, session.body().x(), 20.0);
+    }
+
     private static Fixture fixture(boolean observed, int pushed) {
         MapleMap map = mock(MapleMap.class);
         when(map.isObservedByPlayer()).thenReturn(observed);

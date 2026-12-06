@@ -101,11 +101,13 @@ public final class MobPhysicsService extends BaseService {
 
     public boolean acceptedHit(Character attacker, Monster monster, int damage,
                                MobHitReactionContext reactionContext) {
-        if (!eligible(attacker, monster, damage)) {
-            return false;
-        }
         MobHitReactionContext acceptedReaction = reactionContext == null
                 ? MobHitReactionContext.legacy(0L, attacker, monster) : reactionContext;
+        boolean movesWithoutDamage = server.agents.capabilities.combat.AgentMobDisplacementPolicy
+                .movesWithoutDamage(acceptedReaction.skillId());
+        if (!eligible(attacker, monster, damage, movesWithoutDamage)) {
+            return false;
+        }
         MapleMap map = monster.getMap();
         PhysicsTerrain terrain = map.getPhysicsTerrain();
         if (terrain == null) {
@@ -119,7 +121,7 @@ public final class MobPhysicsService extends BaseService {
         long now = System.nanoTime();
         monster.lockMonster();
         try {
-            if (!eligible(attacker, monster, damage) || monster.getMap() != map
+            if (!eligible(attacker, monster, damage, movesWithoutDamage) || monster.getMap() != map
                     || map.getMonsterByOid(monster.getObjectId()) != monster
                     || !monster.aggroAcquireAgentPhysics(attacker)) {
                 return false;
@@ -152,8 +154,15 @@ public final class MobPhysicsService extends BaseService {
                     == MobHitReactionContext.DirectionSource.LEGACY_POSITION) {
                 directionFallbacks.increment();
             }
-            session.acceptHit(attacker, damage, acceptedReaction.delayMs(),
-                    acceptedReaction.pushDirection(), now, chargePushPx(attacker, acceptedReaction.skillId()));
+            // A skill that moves monsters (a dash, a push, a pull) puts this one where a player's client would
+            Integer landX = monster.isBoss() ? null : server.agents.capabilities.combat.AgentMobDisplacementPolicy
+                    .landingX(attacker, acceptedReaction.skillId(), acceptedReaction.originX(),
+                            acceptedReaction.pushDirection(), monsterPosition.x,
+                            java.util.concurrent.ThreadLocalRandom.current().nextDouble());
+            int moveDirection = landX == null ? acceptedReaction.pushDirection()
+                    : Integer.compare(landX, monsterPosition.x);
+            double movePx = landX == null ? 0.0 : Math.abs(landX - monsterPosition.x);
+            session.acceptHit(attacker, damage, acceptedReaction.delayMs(), moveDirection, now, movePx);
             impacts.increment();
             ensureScheduled();
             return true;
@@ -174,20 +183,6 @@ public final class MobPhysicsService extends BaseService {
         }
     }
 
-    /**
-     * A forward charge (Rush, Assaulter, Corkscrew Blow) drags the mobs it hits along with the
-     * attacker, who moves the skill's distance; an ordinary hit is a short knockback.
-     */
-    private static double chargePushPx(Character attacker, int skillId) {
-        client.Skill skill = skillId <= 0 ? null : client.SkillFactory.getSkill(skillId);
-        int level = skill == null || attacker == null ? 0 : attacker.getSkillLevel(skill);
-        if (level <= 0) {
-            return 0.0;
-        }
-        return Math.max(0, server.agents.capabilities.combat.AgentCombatDashPolicy.dashDistancePx(
-                skillId, skill.getEffect(level)));
-    }
-
     private synchronized void ensureScheduled() {
         if (schedulingEnabled && task == null && registry.size() > 0) {
             task = TimerManager.getInstance().register(
@@ -202,9 +197,9 @@ public final class MobPhysicsService extends BaseService {
         }
     }
 
-    private static boolean eligible(Character attacker, Monster monster, int damage) {
+    private static boolean eligible(Character attacker, Monster monster, int damage, boolean movesWithoutDamage) {
         if (AgentMobPhysicsConfig.config().AGENT_MOB_REACTION_MODE != AgentMobReactionMode.PHYSICS
-                || attacker == null || monster == null || damage <= 0
+                || attacker == null || monster == null || (damage <= 0 && !movesWithoutDamage)
                 || !(attacker.getClient() instanceof BotClient) || !attacker.isAlive()
                 || !monster.isAlive()
                 || ServerMobAutonomyService.blocksAgentPhysicsInstance(monster)) {
