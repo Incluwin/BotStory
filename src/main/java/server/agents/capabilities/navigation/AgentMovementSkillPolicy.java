@@ -101,6 +101,30 @@ public final class AgentMovementSkillPolicy {
                 && baseEligibility(agent, AgentNavigationGraph.EdgeType.FLASH_JUMP));
     }
 
+    /**
+     * A hop toward a monster on the Agent's own platform while it trains (AgentGrindMovementSkillHopService). Never
+     * inside an event instance or on a map whose party quest authors its own skill edges: there only the run's
+     * own members may use the skill, on the routes that quest lays out.
+     */
+    public static boolean canHopOnTrainingField(AgentRuntimeEntry entry, Character agent,
+                                                AgentNavigationGraph.EdgeType edgeType, long nowMs) {
+        return AgentMovementSkillConfig.TRAINING_HOPS_ENABLED
+                && entry != null && agent != null && agent.getMap() != null
+                && agent.getEventInstance() == null
+                && !authoredByPartyQuest(agent.getMap().getId())
+                && activeEligibility(agent, edgeType)
+                && AgentMovementSkillStateRuntime.castReady(entry, nowMs);
+    }
+
+    static boolean authoredByPartyQuest(int mapId) {
+        return AgentLpqMovementSkillPolicy.authorsTeleportEdges(mapId)
+                || AgentRjpqMovementSkillPolicy.authorsTeleportEdges(mapId)
+                || AgentCwkpqMovementSkillPolicy.authorsTeleportEdges(mapId)
+                || AgentCwkpqMovementSkillPolicy.authorsFlashJumpEdges(mapId)
+                || AgentGpqMovementSkillPolicy.authorsTeleportEdges(mapId)
+                || AgentGpqMovementSkillPolicy.authorsFlashJumpEdges(mapId);
+    }
+
     public static boolean canExecute(AgentRuntimeEntry entry,
                                      Character agent,
                                      AgentNavigationGraph.Edge edge,

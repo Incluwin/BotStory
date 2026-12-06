@@ -19,6 +19,8 @@ public final class AgentMovementSkillConfig {
             "server.agents.capabilities.movement.AgentMovementSkillConfig.MIN_MP_RESERVE_PERCENT");
     public static final long CAST_COOLDOWN_MS = config.AgentTuning.longValue(
             "server.agents.capabilities.movement.AgentMovementSkillConfig.CAST_COOLDOWN_MS");
+    public static final boolean TRAINING_HOPS_ENABLED = config.AgentTuning.booleanValue(
+            "server.agents.capabilities.movement.AgentMovementSkillConfig.TRAINING_HOPS_ENABLED");
     public static final int TELEPORT_RANGE_PX = config.AgentTuning.intValue(
             "server.agents.capabilities.movement.AgentMovementSkillConfig.TELEPORT_RANGE_PX");
     public static final int TELEPORT_Y_SNAP_PX = config.AgentTuning.intValue(

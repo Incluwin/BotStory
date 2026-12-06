@@ -2493,6 +2493,10 @@ tuning:
     # Purpose: Higher values make movement-skill use more restrained; lower values let Agents chain available movement skills more frequently.
     # Technical: The per-Agent movement-skill state records the last successful Teleport or Flash Jump cast and rejects subsequent execution until this shared cooldown has elapsed.
     server.agents.capabilities.movement.AgentMovementSkillConfig.CAST_COOLDOWN_MS: '500'
+    # Values: true or false. Recommended: true; false is the kill switch.
+    # Purpose: Lets a training Agent Teleport or Flash Jump toward a monster on its own platform instead of walking the whole way, as a player does.
+    # Technical: AgentGrindMovementSkillHopService hops only outside event instances and the party-quest maps that author their own skill edges, on a learned skill, within the MP reserve and the shared cast cooldown.
+    server.agents.capabilities.movement.AgentMovementSkillConfig.TRAINING_HOPS_ENABLED: 'true'
     # Values: a positive integer in map pixels. Recommended: 100-200, with 150 as the v83 compatibility baseline.
     # Purpose: Higher values let Magicians cross wider gaps with Teleport; lower values restrict Teleport to closer platforms.
     # Technical: The graph landing resolver projects horizontal and vertical Teleport candidates by this distance before grounding them against map footholds; changing it invalidates the intended route geometry.
