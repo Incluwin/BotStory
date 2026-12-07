@@ -2,6 +2,10 @@ package server.agents.capabilities.mobcontrol;
 
 /** Monster-reaction and simulation tuning owned by the mob-control capability. */
 public final class AgentMobPhysicsConfig {
+    /** A monster an Agent stunned, froze or webbed stands still (as a player's client holds one it controls). */
+    public static final boolean STATUS_HOLDS_ENABLED = config.AgentTuning.booleanValue(
+            "server.agents.capabilities.mobcontrol.AgentMobPhysicsConfig.STATUS_HOLDS_ENABLED");
+
     public static final Config cfg = new Config();
 
     private AgentMobPhysicsConfig() {

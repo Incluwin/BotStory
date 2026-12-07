@@ -237,6 +237,46 @@ class MobSimulationSessionTest {
     }
 
     @Test
+    void aStunnedFrozenOrWebbedMobStandsStillThenChasesAgain() {
+        for (client.status.MonsterStatus status : List.of(client.status.MonsterStatus.STUN,
+                client.status.MonsterStatus.FREEZE, client.status.MonsterStatus.SHADOW_WEB)) {
+            Fixture fixture = fixture(new MobPhysicsProfile(0.08, 0.05, 100,
+                    true, false, false, false));
+            fixture.session.acceptHit(fixture.agent, 99, 0, -1, 0L);
+            fixture.session.advance(8_000_000L);
+            assertTrue(fixture.session.body().velocityX() > 0.0, "chasing before the status");
+
+            when(fixture.session.monster().isBuffed(status)).thenReturn(true);
+            fixture.session.advance(16_000_000L);
+            double heldX = fixture.session.body().x();
+            for (int step = 3; step <= 60; step++) {
+                fixture.session.advance(step * 8_000_000L);
+            }
+            assertEquals(heldX, fixture.session.body().x(), 1.0e-9, status + " holds the mob");
+            assertEquals(MobMotionState.IDLE, fixture.session.motion());
+
+            when(fixture.session.monster().isBuffed(status)).thenReturn(false);
+            for (int step = 61; step <= 120; step++) {
+                fixture.session.advance(step * 8_000_000L);
+            }
+            assertTrue(fixture.session.body().x() > heldX, "chases again once " + status + " ends");
+        }
+    }
+
+    @Test
+    void aStunnedMobIsStillKnockedBack() {
+        Fixture fixture = fixture(new MobPhysicsProfile(0.08, 0.05, 1,
+                true, false, false, false));
+        when(fixture.session.monster().isBuffed(client.status.MonsterStatus.STUN)).thenReturn(true);
+        double startX = fixture.session.body().x();
+        fixture.session.acceptHit(fixture.agent, 10, 0, -1, 0L);
+        for (int step = 1; step <= 60; step++) {
+            fixture.session.advance(step * 8_000_000L);
+        }
+        assertNotEquals(startX, fixture.session.body().x(), "the hit still moves it");
+    }
+
+    @Test
     void damageBelowPushedAcquiresChaseWithoutKnockback() {
         Fixture fixture = fixture(new MobPhysicsProfile(0.08, 0.05, 100,
                 true, false, false, false));

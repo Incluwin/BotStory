@@ -1,6 +1,7 @@
 package server.life.simulation;
 
 import client.Character;
+import client.status.MonsterStatus;
 import server.agents.capabilities.mobcontrol.AgentMobPhysicsConfig;
 import server.life.Monster;
 import server.maps.MapleMap;
@@ -72,6 +73,7 @@ public final class MobSimulationSession {
     private boolean platformConstrainedKnockback;
     private long serverCombatActionUntilNanos;
     private final boolean initialSupportCorrected;
+    private boolean immobilized;
 
     public MobSimulationSession(MapleMap map, Monster monster, Character agent,
                                 MobPhysicsProfile profile, PhysicsTerrain terrain,
@@ -234,6 +236,9 @@ public final class MobSimulationSession {
 
     public synchronized AdvanceResult advance(long nowNanos, MobPhysicsTuningSnapshot tuning) {
         tickNowNanos = nowNanos;
+        immobilized = AgentMobPhysicsConfig.STATUS_HOLDS_ENABLED
+                && (monster.isBuffed(MonsterStatus.STUN) || monster.isBuffed(MonsterStatus.FREEZE)
+                || monster.isBuffed(MonsterStatus.SHADOW_WEB));
         Point target = agent.getPosition();
         if (target != null) {
             targetX = target.x;
@@ -424,6 +429,8 @@ public final class MobSimulationSession {
 
     public MapleMap map() { return map; }
     public Monster monster() { return monster; }
+    /** Stunned, frozen or webbed as of this advance: it does not go after its target (hits still move it). */
+    boolean immobilized() { return immobilized; }
     public Character agent() { return agent; }
     public MobPhysicsProfile profile() { return profile; }
     public PhysicsTerrain terrain() { return terrain; }

@@ -70,6 +70,13 @@ public final class MobPhysicsSimulator {
             if (body.grounded() && !profile.flying()) {
                 body.setVelocity(0.0, 0.0);
             }
+        } else if (session.motion() != MobMotionState.PENDING_IMPACT && session.immobilized()) {
+            // stunned, frozen or webbed: it stands where it is, as a player's client holds one; a knock-back,
+            // dash, push or pull above still moves it
+            if (body.grounded() || profile.flying()) {
+                body.setVelocity(0.0, 0.0);
+            }
+            session.setMotion(MobMotionState.IDLE);
         } else if (session.motion() != MobMotionState.PENDING_IMPACT
                 && profile.mode() != PhysicsMode.FIXED) {
             double dx = session.targetX() - body.x();

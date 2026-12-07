@@ -2494,6 +2494,10 @@ tuning:
     # Technical: The per-Agent movement-skill state records the last successful Teleport or Flash Jump cast and rejects subsequent execution until this shared cooldown has elapsed.
     server.agents.capabilities.movement.AgentMovementSkillConfig.CAST_COOLDOWN_MS: '500'
     # Values: true or false. Recommended: true; false is the kill switch.
+    # Purpose: Makes a monster that an Agent stunned, froze or webbed stand still as it does for a player, where before it kept walking at the Agent.
+    # Technical: MobSimulationSession reads the monster's STUN, FREEZE and SHADOW_WEB statuses once per advance; while one is set the simulator applies no chase force. A hit still knocks the monster back, a dash, push or pull still moves it, and its touch still hurts.
+    server.agents.capabilities.mobcontrol.AgentMobPhysicsConfig.STATUS_HOLDS_ENABLED: 'true'
+    # Values: true or false. Recommended: true; false is the kill switch.
     # Purpose: Lets a training Agent Teleport or Flash Jump toward a monster on its own platform instead of walking the whole way, as a player does.
     # Technical: AgentGrindMovementSkillHopService hops only outside event instances and the party-quest maps that author their own skill edges, on a learned skill, within the MP reserve and the shared cast cooldown.
     server.agents.capabilities.movement.AgentMovementSkillConfig.TRAINING_HOPS_ENABLED: 'true'
