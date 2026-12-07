@@ -74,6 +74,7 @@ public final class MobSimulationSession {
     private long serverCombatActionUntilNanos;
     private final boolean initialSupportCorrected;
     private boolean immobilized;
+    private double statusSpeedFactor = 1.0;
 
     public MobSimulationSession(MapleMap map, Monster monster, Character agent,
                                 MobPhysicsProfile profile, PhysicsTerrain terrain,
@@ -239,6 +240,7 @@ public final class MobSimulationSession {
         immobilized = AgentMobPhysicsConfig.STATUS_HOLDS_ENABLED
                 && (monster.isBuffed(MonsterStatus.STUN) || monster.isBuffed(MonsterStatus.FREEZE)
                 || monster.isBuffed(MonsterStatus.SHADOW_WEB));
+        statusSpeedFactor = MobStatusStats.speedFactor(monster);
         Point target = agent.getPosition();
         if (target != null) {
             targetX = target.x;
@@ -431,6 +433,8 @@ public final class MobSimulationSession {
     public Monster monster() { return monster; }
     /** Stunned, frozen or webbed as of this advance: it does not go after its target (hits still move it). */
     boolean immobilized() { return immobilized; }
+    /** What Slow or Hamstring leaves of its speed as of this advance (1.0 = unslowed). */
+    double statusSpeedFactor() { return statusSpeedFactor; }
     public Character agent() { return agent; }
     public MobPhysicsProfile profile() { return profile; }
     public PhysicsTerrain terrain() { return terrain; }

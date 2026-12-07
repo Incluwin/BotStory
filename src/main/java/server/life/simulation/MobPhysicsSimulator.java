@@ -41,7 +41,7 @@ public final class MobPhysicsSimulator {
         double horizontal = 0.0;
         double vertical = 0.0;
         boolean turnAtEdges = false;
-        double speedMultiplier = tuning.speedMultiplier();
+        double speedMultiplier = tuning.speedMultiplier() * session.statusSpeedFactor();
 
         if (session.serverCombatActionActive(session.tickNowNanos())) {
             if (body.grounded() && !profile.flying()) {

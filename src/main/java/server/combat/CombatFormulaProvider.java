@@ -175,7 +175,7 @@ public final class CombatFormulaProvider {
     }
 
     public double calculateBotAvoidChance(Character bot, Monster monster) {
-        return calculateBotAvoidChance(monster.getAccuracy(), monster.getLevel(), bot.getLevel(), getTotalAvoidability(bot));
+        return calculateBotAvoidChance(server.life.simulation.MobStatusStats.accuracy(monster), monster.getLevel(), bot.getLevel(), getTotalAvoidability(bot));
     }
 
     public double calculateBotAvoidChance(int monsterAccuracy, int monsterLevel, int botLevel, int botAvoidability) {
@@ -1029,7 +1029,7 @@ public final class CombatFormulaProvider {
             adjustedMaxDamage = maxDamage - monsterMagicDefense * 0.5 * (1.0 + 0.01 * levelDelta);
             adjustedMinDamage = minDamage - monsterMagicDefense * 0.6 * (1.0 + 0.01 * levelDelta);
         } else {
-            int monsterWeaponDefense = target.getWdef();
+            int monsterWeaponDefense = server.life.simulation.MobStatusStats.weaponDefense(target);
             double levelFactor = 1.0 - 0.01 * levelDelta;
             adjustedMaxDamage = maxDamage * levelFactor - monsterWeaponDefense * 0.5;
             adjustedMinDamage = minDamage * levelFactor - monsterWeaponDefense * 0.6;

@@ -157,7 +157,7 @@ public final class AgentDefenseDataProvider {
     }
 
     public int rollPhysicalTouchDamage(Character bot, Monster mob) {
-        return rollPhysicalTouchDamage(bot, mob, mob.getPADamage());
+        return rollPhysicalTouchDamage(bot, mob, server.life.simulation.MobStatusStats.weaponAttack(mob, mob.getPADamage()));
     }
 
     public int rollPhysicalTouchDamage(Character bot, Monster mob, int attackOverride) {
@@ -189,7 +189,7 @@ public final class AgentDefenseDataProvider {
      * of 1 included. The PQ clear-time estimate divides a member's effective HP by it (touches to go down).
      */
     public double expectedPhysicalTouchDamage(Character bot, Monster mob) {
-        return expectedPhysicalTouchDamage(bot, mob, mob.getPADamage());
+        return expectedPhysicalTouchDamage(bot, mob, server.life.simulation.MobStatusStats.weaponAttack(mob, mob.getPADamage()));
     }
 
     /**
@@ -212,7 +212,7 @@ public final class AgentDefenseDataProvider {
      * at its MADamage, whichever is larger, both at MAX_DAMAGE_FACTOR (F8: whether a drink may come a beat late).
      */
     public int maxIncomingHit(Character bot, Monster mob) {
-        int touch = Math.max(0, mob.getPADamage());
+        int touch = Math.max(0, server.life.simulation.MobStatusStats.weaponAttack(mob, mob.getPADamage()));
         int magic = Math.max(0, mob.getMADamage());
         double touchMax = touch <= 0 ? 1.0d : touch * (double) touch * MAX_DAMAGE_FACTOR
                 - touchReduction(touchDefense(bot, mob));

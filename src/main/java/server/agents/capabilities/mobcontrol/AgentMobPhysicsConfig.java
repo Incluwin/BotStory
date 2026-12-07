@@ -5,6 +5,9 @@ public final class AgentMobPhysicsConfig {
     /** A monster an Agent stunned, froze or webbed stands still (as a player's client holds one it controls). */
     public static final boolean STATUS_HOLDS_ENABLED = config.AgentTuning.booleanValue(
             "server.agents.capabilities.mobcontrol.AgentMobPhysicsConfig.STATUS_HOLDS_ENABLED");
+    /** Slow, Blind, Threaten and Disorder change the stats the server's own combat reads (MobStatusStats). */
+    public static final boolean STATUS_STATS_ENABLED = config.AgentTuning.booleanValue(
+            "server.agents.capabilities.mobcontrol.AgentMobPhysicsConfig.STATUS_STATS_ENABLED");
 
     public static final Config cfg = new Config();
 

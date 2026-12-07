@@ -264,6 +264,28 @@ class MobSimulationSessionTest {
     }
 
     @Test
+    void aSlowedMobChasesSlower() {
+        double[] reached = new double[2];
+        for (int slowed = 0; slowed < 2; slowed++) {
+            Fixture fixture = fixture(new MobPhysicsProfile(0.08, 0.05, 100,
+                    true, false, false, false));
+            if (slowed == 1) {
+                client.status.MonsterStatusEffect effect = mock(client.status.MonsterStatusEffect.class);
+                when(effect.getStati()).thenReturn(java.util.Map.of(client.status.MonsterStatus.SPEED, -40));
+                when(fixture.session.monster().getStati(client.status.MonsterStatus.SPEED)).thenReturn(effect);
+            }
+            fixture.session.acceptHit(fixture.agent, 99, 0, -1, 0L);
+            for (int step = 1; step <= 60; step++) {
+                fixture.session.advance(step * 8_000_000L);
+            }
+            reached[slowed] = fixture.session.body().x() - 50;
+        }
+        assertTrue(reached[0] > 0.0, "the unslowed mob walked toward its target");
+        assertTrue(reached[1] > 0.0 && reached[1] < reached[0] * 0.8,
+                "Slow -40 leaves 60 % of its walking force: " + reached[1] + " against " + reached[0]);
+    }
+
+    @Test
     void aStunnedMobIsStillKnockedBack() {
         Fixture fixture = fixture(new MobPhysicsProfile(0.08, 0.05, 1,
                 true, false, false, false));

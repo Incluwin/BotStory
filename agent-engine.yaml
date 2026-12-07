@@ -2498,6 +2498,10 @@ tuning:
     # Technical: MobSimulationSession reads the monster's STUN, FREEZE and SHADOW_WEB statuses once per advance; while one is set the simulator applies no chase force. A hit still knocks the monster back, a dash, push or pull still moves it, and its touch still hurts.
     server.agents.capabilities.mobcontrol.AgentMobPhysicsConfig.STATUS_HOLDS_ENABLED: 'true'
     # Values: true or false. Recommended: true; false is the kill switch.
+    # Purpose: Makes Slow, Hamstring, Blind, Threaten and Disorder count for an Agent as they do for a player: the monster walks slower, misses more, hits softer and has less weapon defence.
+    # Technical: MobStatusStats reads the monster's SPEED, ACC, WATK and WDEF statuses for the mob simulation's speed, the touch-landing chance, the touch-damage roll and applyMonsterDefense. Negative attack and defence values are flat points, a positive accuracy value is a percentage; a positive defence value (Taunt) is not applied.
+    server.agents.capabilities.mobcontrol.AgentMobPhysicsConfig.STATUS_STATS_ENABLED: 'true'
+    # Values: true or false. Recommended: true; false is the kill switch.
     # Purpose: Lets a training Agent Teleport or Flash Jump toward a monster on its own platform instead of walking the whole way, as a player does.
     # Technical: AgentGrindMovementSkillHopService hops only outside event instances and the party-quest maps that author their own skill edges, on a learned skill, within the MP reserve and the shared cast cooldown.
     server.agents.capabilities.movement.AgentMovementSkillConfig.TRAINING_HOPS_ENABLED: 'true'
