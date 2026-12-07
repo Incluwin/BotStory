@@ -81,6 +81,8 @@ public final class AgentCombatArenaService {
     private static final long SCENARIO_BUDGET_MS = config.AgentTuning.longValue("server.agents.diagnostics.arena.AgentCombatArenaService.SCENARIO_BUDGET_MS");
     private static final double CAST_RATE_TOLERANCE = config.AgentTuning.doubleValue("server.agents.diagnostics.arena.AgentCombatArenaService.CAST_RATE_TOLERANCE");
     private static final double UNDERUSE_RATIO = config.AgentTuning.doubleValue("server.agents.diagnostics.arena.AgentCombatArenaService.UNDERUSE_RATIO");
+    private static final int SURVIVAL_SPACING_PX = config.AgentTuning.intValue("server.agents.diagnostics.arena.AgentCombatArenaService.SURVIVAL_SPACING_PX");
+    private static final long SURVIVAL_SAMPLE_MS = config.AgentTuning.longValue("server.agents.diagnostics.arena.AgentCombatArenaService.SURVIVAL_SAMPLE_MS");
     private static final int PACK_SPACING_PX = config.AgentTuning.intValue("server.agents.diagnostics.arena.AgentCombatArenaService.PACK_SPACING_PX");
     private static final int LEARN_EPISODE_SECONDS = config.AgentTuning.intValue("server.agents.diagnostics.arena.AgentCombatArenaService.LEARN_EPISODE_SECONDS");
     private static final double LEARN_EPSILON = config.AgentTuning.doubleValue("server.agents.diagnostics.arena.AgentCombatArenaService.LEARN_EPSILON");
@@ -280,9 +282,14 @@ public final class AgentCombatArenaService {
         }
         // Forced trials and the prior baseline measure the loop as it was, not through an older learned policy.
         AgentCombatLearner.begin(entry, AgentCombatLearner.Mode.OFF, null, 0, false);
+        Map<Skill, int[]> withheld = withhold(session);
         try {
             warmUpBuffs(session);
             for (String scenario : options.scenarios()) {
+                if (ArenaOptions.SURVIVAL.equals(scenario)) {
+                    surviveScenario(session);
+                    continue;
+                }
                 Choice choice = options.candidate() ? checkCandidate(session, scenario)
                         : options.learn() ? learnScenario(session, scenario)
                         : optimizeScenario(session, scenario, candidates);
@@ -291,6 +298,8 @@ public final class AgentCombatArenaService {
                 }
             }
         } finally {
+            withheld.forEach((skill, was) -> bot.changeSkillLevel(skill, (byte) was[0], was[1], -1));
+            AgentCombatSkillCacheRuntime.rebuildSkillCacheIfNeeded(entry, bot);
             AgentCombatLearner.end(entry);
             if (!fullRateWas) {
                 entry.simulationState().clearFullRateSimulationRequirement();
@@ -361,7 +370,8 @@ public final class AgentCombatArenaService {
             }
             // A learning run leaves the tournament profile alone; its result is the policy file. A candidate check
             // that adopted nothing leaves the policy file as it was.
-            savedTo = !options.adopt() ? "comparison only (adopt=off); readings in " + ArenaComparisonLog.FILE
+            savedTo = options.survivalOnly() ? "nothing saved (survival run)"
+                    : !options.adopt() ? "comparison only (adopt=off); readings in " + ArenaComparisonLog.FILE
                     : options.candidate() && session.learned.isEmpty() ? "nothing adopted; policy file unchanged"
                     : options.learn() || options.candidate() ? savePolicy(session).toString()
                     : AgentCombatRotationProfileRepository.defaultRepository().save(profile).toString();
@@ -921,6 +931,131 @@ public final class AgentCombatArenaService {
                     + session.options.mobHp() + " HP inside one second - the reading is bounded by the dummy; run with a larger hp=.");
         }
         return trial;
+    }
+
+    /**
+     * Takes the run's {@code without} skills away (level 0) and returns what to give back. The
+     * Agent's own planner then fights as a character that never learned them, which is the only
+     * honest "without" for a passive or a debuff cast that no attack constraint reaches.
+     */
+    private static Map<Skill, int[]> withhold(Session session) {
+        Map<Skill, int[]> withheld = new LinkedHashMap<>();
+        Character bot = session.bot;
+        for (int skillId : session.options.without()) {
+            Skill skill = SkillFactory.getSkill(skillId);
+            int level = skill == null ? 0 : bot.getSkillLevel(skill);
+            if (level <= 0) {
+                session.notes.add("WARNING: without=" + skillId + " - the Agent does not have that skill.");
+                continue;
+            }
+            withheld.put(skill, new int[]{level, bot.getMasterLevel(skill)});
+            bot.dispelSkill(skillId);
+            bot.changeSkillLevel(skill, (byte) 0, bot.getMasterLevel(skill), -1);
+            session.notes.add("Without " + skillLabel(skillId) + " (level " + level + " taken away for this run).");
+        }
+        AgentCombatSkillCacheRuntime.rebuildSkillCacheIfNeeded(session.entry, bot);
+        return withheld;
+    }
+
+    /**
+     * One free-rotation fight against real monsters: their own HP, attack and speed, replaced as
+     * they die. Unlike every other trial it reads what the Agent takes - HP is sampled several
+     * times a second and each drop counts as a hit - and it saves nothing. Damage a mage's Magic
+     * Guard moves to MP is not in the HP figure.
+     */
+    private static void surviveScenario(Session session) throws InterruptedException {
+        Character bot = session.bot;
+        AgentRuntimeEntry entry = session.entry;
+        int seconds = session.options.confirmSeconds();
+        int targets = session.options.packSize();
+        constrain(entry, 0);
+        AgentCombatSpecialMoveTickRuntime.setEnabled(true);
+        resetAgent(session);
+        clearPack(session);
+        for (int slot = 0; slot < targets; slot++) {
+            session.pack.add(spawnRealMob(session, slot));
+        }
+        Thread.sleep(SETTLE_MS);
+        bot.healHpMp();
+        int kills = 0;
+        int hits = 0;
+        long hpLost = 0;
+        long mpSpent = 0;
+        long damage = 0;
+        int deathsBefore = session.deaths;
+        int lastHp = bot.getHp();
+        int lastMp = bot.getMp();
+        long[] lastMobHp = session.pack.stream().mapToLong(mob -> mob == null ? 0 : mob.getHp()).toArray();
+        AgentModeStateRuntime.setGrinding(entry, true);
+        AgentCombatSkillUsageStateRuntime.reset(entry);
+        try {
+            long until = System.currentTimeMillis() + seconds * 1000L;
+            while (System.currentTimeMillis() < until) {
+                Thread.sleep(SURVIVAL_SAMPLE_MS);
+                for (int slot = 0; slot < session.pack.size(); slot++) {
+                    Monster mob = session.pack.get(slot);
+                    if (mob == null) {
+                        continue;
+                    }
+                    long hpNow = mob.isAlive() ? mob.getHp() : 0;
+                    damage += Math.max(0, lastMobHp[slot] - hpNow);
+                    lastMobHp[slot] = hpNow;
+                    if (!mob.isAlive()) {
+                        kills++;
+                        Monster next = spawnRealMob(session, slot);
+                        session.pack.set(slot, next);
+                        lastMobHp[slot] = next == null ? 0 : next.getHp();
+                    }
+                }
+                if (!bot.isAlive()) {
+                    session.deaths++;
+                    bot.healHpMp();
+                    lastHp = bot.getHp();
+                    lastMp = bot.getMp();
+                    continue;
+                }
+                int hp = bot.getHp();
+                if (hp < lastHp) {
+                    hits++;
+                    hpLost += lastHp - hp;
+                }
+                int mp = bot.getMp();
+                if (mp < lastMp) {
+                    mpSpent += lastMp - mp;
+                }
+                // Topped back up after every reading: the trial counts what was taken, and an Agent
+                // that ran dry or died early would stop taking anything.
+                bot.healHpMp();
+                lastHp = bot.getHp();
+                lastMp = bot.getMp();
+            }
+        } finally {
+            AgentModeStateRuntime.setGrinding(entry, false);
+        }
+        StringBuilder used = new StringBuilder();
+        AgentCombatSkillUsageStateRuntime.snapshot(entry).forEach((skillId, acc) ->
+                used.append(used.length() == 0 ? "" : ", ").append(skillLabel(skillId)).append(" x").append(acc[0]));
+        session.notes.add("SURVIVAL mob=" + session.options.dummyMobId() + " pack=" + targets + " seconds=" + seconds
+                + " without=" + session.options.without() + " kills=" + kills + " hits=" + hits + " hpLost=" + hpLost
+                + " damage=" + damage + " mpSpent=" + mpSpent + " deaths=" + (session.deaths - deathsBefore)
+                + " maxHp=" + bot.getCurrentMaxHp() + " used=[" + used + "]");
+        clearPack(session);
+    }
+
+    /** A stock monster of the run's {@code dummy} id at the pack position of {@code slot}; null when it does not exist. */
+    private static Monster spawnRealMob(Session session, int slot) {
+        Monster mob = LifeFactory.getMonster(session.options.dummyMobId());
+        if (mob == null) {
+            return null;
+        }
+        Point origin = session.origin;
+        int side = slot % 2 == 0 ? 1 : -1;
+        Point at = new Point(origin.x + side * SURVIVAL_SPACING_PX * (1 + slot / 2), origin.y);
+        if (session.map.getPointBelow(at) == null) {
+            at = new Point(origin.x + side * SURVIVAL_SPACING_PX, origin.y);
+        }
+        session.map.spawnMonsterOnGroundBelow(mob, at);
+        return mob;
     }
 
     /** HP left in the arena pack; a dead mob counts as empty. */

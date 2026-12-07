@@ -6337,6 +6337,14 @@ tuning:
     # Purpose: Distance between neighbouring arena mobs; the pack alternates sides of the Agent at this spacing.
     # Technical: Positions are origin plus or minus spacing times (1 + index/2); a spacing above the smallest area box halves the reachable pack and understates area skills, a spacing below melee reach stacks mobs on the Agent.
     server.agents.diagnostics.arena.AgentCombatArenaService.PACK_SPACING_PX: '45'
+    # Values: a positive integer; unit: milliseconds. Recommended: 150-300; shorter than the 1.5 s between two touch hits so each hit is its own reading.
+    # Purpose: How often a survival trial reads the Agent's HP and the monsters' HP while the fight runs.
+    # Technical: A drop in HP between two readings counts as one hit and the Agent is healed to full after each reading, so a longer interval merges hits and a death inside one interval hides damage.
+    server.agents.diagnostics.arena.AgentCombatArenaService.SURVIVAL_SAMPLE_MS: '200'
+    # Values: a positive integer; unit: map pixels. Recommended: 120-200; far enough that a monster has to walk to the Agent, near enough to stay on the arena platform.
+    # Purpose: Distance between neighbouring monsters of a survival trial; they alternate sides of the arena origin at this spacing.
+    # Technical: Monsters respawn at these slots as they die, so a spacing inside melee reach would put every respawn in contact at once and no stun, slow or push could show in the hits taken.
+    server.agents.diagnostics.arena.AgentCombatArenaService.SURVIVAL_SPACING_PX: '150'
     # Values: a non-negative integer; unit: milliseconds. Recommended: 12000-20000; longer than the gap between two buff casts (measured at roughly 5s) so a bar still being cast is not mistaken for a settled one.
     # Purpose: How long the arena waits with no new buff cast before it calls the warm-up finished.
     # Technical: Each buff costs an attack cooldown, so a freshly shaped Agent would spend a whole trial buffing; the arena pre-buffs until the last skill action is older than this, and the same window doubles as the floor when nothing is cast at all.

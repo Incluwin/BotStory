@@ -10,7 +10,8 @@ import java.util.Locale;
  * Parsed arguments of {@code !combatarena <agent> [key=value ...]}.
  *
  * <p>Keys: {@code job} (id or enum name), {@code level}, {@code scenario} ({@code single},
- * {@code multi}, {@code boss} or {@code all}), {@code build} ({@code profile} = the catalog SP
+ * {@code multi}, {@code boss} or {@code all}; {@code survival} only when named: real monsters at their own HP, respawned
+ * as they die, reporting kills and hits taken and saving nothing), {@code build} ({@code profile} = the catalog SP
  * build a real Agent has, {@code max} = every skill maxed), {@code seconds} (round-one trial
  * length), {@code long} (confirmation trial length), {@code map}, {@code dummy} (mob id for the
  * pack), {@code bossmob} (mob id for the boss scenario), {@code hp} (HP override for arena mobs),
@@ -22,7 +23,8 @@ import java.util.Locale;
  * rotation profile, both sides of a pair play as live play would, and every reading goes to ArenaComparisonLog for
  * {@code tools/combat-policy}), {@code pairs} and {@code evalseconds} (evaluation pairs and the length of one run),
  * {@code learn} (seconds of learning per
- * scenario; implies {@code policy=learn}), {@code priors} ({@code on}, or {@code off} to make the
+ * scenario; implies {@code policy=learn}), {@code without} (skill ids the Agent fights without for the whole run:
+ * their level is 0 until the run ends), {@code priors} ({@code on}, or {@code off} to make the
  * learner rediscover the hand-written rules). Flag {@code noshape} probes the Agent as-is.</p>
  */
 public record ArenaOptions(String agentName,
@@ -45,8 +47,16 @@ public record ArenaOptions(String agentName,
                            boolean candidate,
                            boolean adopt,
                            int pairs,
-                           int evalSeconds) {
+                           int evalSeconds,
+                           List<Integer> without) {
     public static final List<String> ALL_SCENARIOS = List.of("single", "multi", "boss");
+    /** Never part of {@code all}: it measures what the Agent takes, and its monsters hit back. */
+    public static final String SURVIVAL = "survival";
+
+    /** True when the run measures survival only, so no rotation profile or policy comes out of it. */
+    public boolean survivalOnly() {
+        return scenarios.size() == 1 && SURVIVAL.equals(scenarios.get(0));
+    }
 
     public static ArenaOptions parse(String[] params) {
         if (params == null || params.length < 1 || params[0].isBlank()) {
@@ -76,6 +86,7 @@ public record ArenaOptions(String agentName,
         boolean adopt = true;
         int pairs = AgentCombatArenaService.LEARN_EVAL_REPEATS;
         int evalSeconds = AgentCombatArenaService.LEARN_EVAL_SECONDS;
+        List<Integer> without = new ArrayList<>();
         List<String> unknown = new ArrayList<>();
         for (int i = 1; i < params.length; i++) {
             String token = params[i];
@@ -105,6 +116,11 @@ public record ArenaOptions(String agentName,
                 };
                 case "pairs" -> pairs = parseInt(key, value);
                 case "evalseconds" -> evalSeconds = parseInt(key, value);
+                case "without" -> {
+                    for (String id : value.split(",")) {
+                        without.add(parseInt(key, id));
+                    }
+                }
                 case "noshape" -> shape = false;
                 case "trace" -> trace = true;
                 case "policy" -> {
@@ -156,7 +172,7 @@ public record ArenaOptions(String agentName,
         }
         return new ArenaOptions(agentName, job, level, scenarios, profileBuild, roundOneSeconds, confirmSeconds,
                 mapId, dummyMobId, bossMobId, mobHp, packSize, shape, trace, learn, learnSeconds, relaxPriors, candidate,
-                adopt, pairs, evalSeconds);
+                adopt, pairs, evalSeconds, List.copyOf(without));
     }
 
     public boolean wantsShaping() {
@@ -169,8 +185,8 @@ public record ArenaOptions(String agentName,
         }
         List<String> chosen = new ArrayList<>();
         for (String part : value.toLowerCase(Locale.ROOT).split(",")) {
-            if (!ALL_SCENARIOS.contains(part)) {
-                throw new IllegalArgumentException("scenario must be single, multi, boss or all");
+            if (!ALL_SCENARIOS.contains(part) && !SURVIVAL.equals(part)) {
+                throw new IllegalArgumentException("scenario must be single, multi, boss, survival or all");
             }
             if (!chosen.contains(part)) {
                 chosen.add(part);

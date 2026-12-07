@@ -58,4 +58,15 @@ class ArenaOptionsTest {
         assertThrows(IllegalArgumentException.class, () -> ArenaOptions.parse(new String[]{"a", "pack=1"}));
         assertThrows(IllegalArgumentException.class, () -> ArenaOptions.parse(new String[]{"a", "bogus"}));
     }
+
+    @Test
+    void survivalIsOnlyRunWhenNamedAndCarriesTheSkillsToFightWithout() {
+        assertFalse(ArenaOptions.parse(new String[]{"a"}).scenarios().contains(ArenaOptions.SURVIVAL));
+        assertFalse(ArenaOptions.parse(new String[]{"a", "scenario=all"}).scenarios().contains(ArenaOptions.SURVIVAL));
+        ArenaOptions options = ArenaOptions.parse(new String[]{"a", "scenario=survival", "without=2201003,2211002"});
+        assertEquals(java.util.List.of(ArenaOptions.SURVIVAL), options.scenarios());
+        assertEquals(java.util.List.of(2201003, 2211002), options.without());
+        org.junit.jupiter.api.Assertions.assertTrue(options.survivalOnly());
+        assertFalse(ArenaOptions.parse(new String[]{"a", "scenario=single,survival"}).survivalOnly());
+    }
 }
