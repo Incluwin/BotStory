@@ -69,4 +69,12 @@ class ArenaOptionsTest {
         org.junit.jupiter.api.Assertions.assertTrue(options.survivalOnly());
         assertFalse(ArenaOptions.parse(new String[]{"a", "scenario=single,survival"}).survivalOnly());
     }
+
+    @Test
+    void forcingASkillIsOnlyForSurvivalRuns() {
+        assertEquals(2201004, ArenaOptions.parse(new String[]{"a", "scenario=survival", "force=2201004"}).forceSkillId());
+        assertEquals(0, ArenaOptions.parse(new String[]{"a", "scenario=survival"}).forceSkillId());
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> ArenaOptions.parse(new String[]{"a", "scenario=single", "force=2201004"}));
+    }
 }

@@ -958,8 +958,9 @@ public final class AgentCombatArenaService {
     }
 
     /**
-     * One free-rotation fight against real monsters: their own HP, attack and speed, replaced as
-     * they die. Unlike every other trial it reads what the Agent takes - HP is sampled several
+     * One fight against real monsters: their own HP, attack and speed, replaced as they die. The
+     * Agent picks its own attacks unless the run forces one, and the first {@code seconds} are
+     * fought but not counted, so a run starts from a fight already under way. Unlike every other trial it reads what the Agent takes - HP is sampled several
      * times a second and each drop counts as a hit - and it saves nothing. Damage a mage's Magic
      * Guard moves to MP is not in the HP figure.
      */
@@ -968,7 +969,13 @@ public final class AgentCombatArenaService {
         AgentRuntimeEntry entry = session.entry;
         int seconds = session.options.confirmSeconds();
         int targets = session.options.packSize();
-        constrain(entry, 0);
+        int warmUpSeconds = session.options.roundOneSeconds();
+        int forced = session.options.forceSkillId();
+        if (forced != 0 && (SkillFactory.getSkill(forced) == null || bot.getSkillLevel(SkillFactory.getSkill(forced)) <= 0)) {
+            session.notes.add("WARNING: force=" + forced + " - the Agent does not have that skill; nothing was measured.");
+            return;
+        }
+        constrain(entry, forced);
         AgentCombatSpecialMoveTickRuntime.setEnabled(true);
         resetAgent(session);
         clearPack(session);
@@ -989,9 +996,21 @@ public final class AgentCombatArenaService {
         AgentModeStateRuntime.setGrinding(entry, true);
         AgentCombatSkillUsageStateRuntime.reset(entry);
         try {
-            long until = System.currentTimeMillis() + seconds * 1000L;
+            long countFrom = System.currentTimeMillis() + warmUpSeconds * 1000L;
+            long until = countFrom + seconds * 1000L;
+            boolean counting = false;
             while (System.currentTimeMillis() < until) {
                 Thread.sleep(SURVIVAL_SAMPLE_MS);
+                if (!counting && System.currentTimeMillis() >= countFrom) {
+                    counting = true;
+                    kills = 0;
+                    hits = 0;
+                    hpLost = 0;
+                    mpSpent = 0;
+                    damage = 0;
+                    deathsBefore = session.deaths;
+                    AgentCombatSkillUsageStateRuntime.reset(entry);
+                }
                 for (int slot = 0; slot < session.pack.size(); slot++) {
                     Monster mob = session.pack.get(slot);
                     if (mob == null) {
@@ -1031,12 +1050,13 @@ public final class AgentCombatArenaService {
             }
         } finally {
             AgentModeStateRuntime.setGrinding(entry, false);
+            constrain(entry, 0);
         }
         StringBuilder used = new StringBuilder();
         AgentCombatSkillUsageStateRuntime.snapshot(entry).forEach((skillId, acc) ->
                 used.append(used.length() == 0 ? "" : ", ").append(skillLabel(skillId)).append(" x").append(acc[0]));
         session.notes.add("SURVIVAL mob=" + session.options.dummyMobId() + " pack=" + targets + " seconds=" + seconds
-                + " without=" + session.options.without() + " kills=" + kills + " hits=" + hits + " hpLost=" + hpLost
+                + " warmup=" + warmUpSeconds + " without=" + session.options.without() + " force=" + forced + " kills=" + kills + " hits=" + hits + " hpLost=" + hpLost
                 + " damage=" + damage + " mpSpent=" + mpSpent + " deaths=" + (session.deaths - deathsBefore)
                 + " maxHp=" + bot.getCurrentMaxHp() + " used=[" + used + "]");
         clearPack(session);

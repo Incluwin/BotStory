@@ -11,7 +11,8 @@ import java.util.Locale;
  *
  * <p>Keys: {@code job} (id or enum name), {@code level}, {@code scenario} ({@code single},
  * {@code multi}, {@code boss} or {@code all}; {@code survival} only when named: real monsters at their own HP, respawned
- * as they die, reporting kills and hits taken and saving nothing), {@code build} ({@code profile} = the catalog SP
+ * as they die, reporting kills and hits taken and saving nothing; it fights {@code seconds} uncounted first, then
+ * {@code long} counted), {@code build} ({@code profile} = the catalog SP
  * build a real Agent has, {@code max} = every skill maxed), {@code seconds} (round-one trial
  * length), {@code long} (confirmation trial length), {@code map}, {@code dummy} (mob id for the
  * pack), {@code bossmob} (mob id for the boss scenario), {@code hp} (HP override for arena mobs),
@@ -24,7 +25,7 @@ import java.util.Locale;
  * {@code tools/combat-policy}), {@code pairs} and {@code evalseconds} (evaluation pairs and the length of one run),
  * {@code learn} (seconds of learning per
  * scenario; implies {@code policy=learn}), {@code without} (skill ids the Agent fights without for the whole run:
- * their level is 0 until the run ends), {@code priors} ({@code on}, or {@code off} to make the
+ * their level is 0 until the run ends), {@code force} (survival only: the one attack skill the Agent may use), {@code priors} ({@code on}, or {@code off} to make the
  * learner rediscover the hand-written rules). Flag {@code noshape} probes the Agent as-is.</p>
  */
 public record ArenaOptions(String agentName,
@@ -48,7 +49,8 @@ public record ArenaOptions(String agentName,
                            boolean adopt,
                            int pairs,
                            int evalSeconds,
-                           List<Integer> without) {
+                           List<Integer> without,
+                           int forceSkillId) {
     public static final List<String> ALL_SCENARIOS = List.of("single", "multi", "boss");
     /** Never part of {@code all}: it measures what the Agent takes, and its monsters hit back. */
     public static final String SURVIVAL = "survival";
@@ -87,6 +89,7 @@ public record ArenaOptions(String agentName,
         int pairs = AgentCombatArenaService.LEARN_EVAL_REPEATS;
         int evalSeconds = AgentCombatArenaService.LEARN_EVAL_SECONDS;
         List<Integer> without = new ArrayList<>();
+        int forceSkillId = 0;
         List<String> unknown = new ArrayList<>();
         for (int i = 1; i < params.length; i++) {
             String token = params[i];
@@ -121,6 +124,7 @@ public record ArenaOptions(String agentName,
                         without.add(parseInt(key, id));
                     }
                 }
+                case "force" -> forceSkillId = parseInt(key, value);
                 case "noshape" -> shape = false;
                 case "trace" -> trace = true;
                 case "policy" -> {
@@ -164,6 +168,9 @@ public record ArenaOptions(String agentName,
         if (pairs < 2 || pairs > 100 || evalSeconds < 5 || evalSeconds > 300) {
             throw new IllegalArgumentException("pairs must be between 2 and 100 and evalseconds between 5 and 300");
         }
+        if (forceSkillId != 0 && !scenarios.equals(List.of(SURVIVAL))) {
+            throw new IllegalArgumentException("force only applies to scenario=survival");
+        }
         if (packSize < 2 || packSize > 8) {
             throw new IllegalArgumentException("pack must be between 2 and 8");
         }
@@ -172,7 +179,7 @@ public record ArenaOptions(String agentName,
         }
         return new ArenaOptions(agentName, job, level, scenarios, profileBuild, roundOneSeconds, confirmSeconds,
                 mapId, dummyMobId, bossMobId, mobHp, packSize, shape, trace, learn, learnSeconds, relaxPriors, candidate,
-                adopt, pairs, evalSeconds, List.copyOf(without));
+                adopt, pairs, evalSeconds, List.copyOf(without), forceSkillId);
     }
 
     public boolean wantsShaping() {
