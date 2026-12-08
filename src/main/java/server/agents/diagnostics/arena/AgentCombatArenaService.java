@@ -7,6 +7,7 @@ import client.inventory.WeaponType;
 import net.server.PlayerBuffValueHolder;
 import client.Job;
 import client.SkillFactory;
+import client.status.MonsterStatus;
 import net.server.PlayerCoolDownValueHolder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -82,6 +83,7 @@ public final class AgentCombatArenaService {
     private static final double CAST_RATE_TOLERANCE = config.AgentTuning.doubleValue("server.agents.diagnostics.arena.AgentCombatArenaService.CAST_RATE_TOLERANCE");
     private static final double UNDERUSE_RATIO = config.AgentTuning.doubleValue("server.agents.diagnostics.arena.AgentCombatArenaService.UNDERUSE_RATIO");
     private static final int SURVIVAL_SPACING_PX = config.AgentTuning.intValue("server.agents.diagnostics.arena.AgentCombatArenaService.SURVIVAL_SPACING_PX");
+    private static final long SURVIVAL_FRESH_MS = config.AgentTuning.longValue("server.agents.diagnostics.arena.AgentCombatArenaService.SURVIVAL_FRESH_MS");
     private static final long SURVIVAL_SAMPLE_MS = config.AgentTuning.longValue("server.agents.diagnostics.arena.AgentCombatArenaService.SURVIVAL_SAMPLE_MS");
     private static final int PACK_SPACING_PX = config.AgentTuning.intValue("server.agents.diagnostics.arena.AgentCombatArenaService.PACK_SPACING_PX");
     private static final int LEARN_EPISODE_SECONDS = config.AgentTuning.intValue("server.agents.diagnostics.arena.AgentCombatArenaService.LEARN_EPISODE_SECONDS");
@@ -993,6 +995,16 @@ public final class AgentCombatArenaService {
         int lastHp = bot.getHp();
         int lastMp = bot.getMp();
         long[] lastMobHp = session.pack.stream().mapToLong(mob -> mob == null ? 0 : mob.getHp()).toArray();
+        // Who lands the hits: the nearest monster at each hit, and what state it was in.
+        long[] spawnedAt = new long[session.pack.size()];
+        java.util.Arrays.fill(spawnedAt, System.currentTimeMillis());
+        int hitsByHeld = 0;
+        int hitsByFresh = 0;
+        int hitsByUnhurt = 0;
+        long heldSamples = 0;
+        long mobSamples = 0;
+        List<Integer> hitGaps = new ArrayList<>();
+        List<Integer> botDrift = new ArrayList<>();
         AgentModeStateRuntime.setGrinding(entry, true);
         AgentCombatSkillUsageStateRuntime.reset(entry);
         try {
@@ -1005,6 +1017,13 @@ public final class AgentCombatArenaService {
                     counting = true;
                     kills = 0;
                     hits = 0;
+                    hitsByHeld = 0;
+                    hitsByFresh = 0;
+                    hitsByUnhurt = 0;
+                    heldSamples = 0;
+                    mobSamples = 0;
+                    hitGaps.clear();
+                    botDrift.clear();
                     hpLost = 0;
                     mpSpent = 0;
                     damage = 0;
@@ -1024,6 +1043,10 @@ public final class AgentCombatArenaService {
                         Monster next = spawnRealMob(session, slot);
                         session.pack.set(slot, next);
                         lastMobHp[slot] = next == null ? 0 : next.getHp();
+                        spawnedAt[slot] = System.currentTimeMillis();
+                    } else {
+                        mobSamples++;
+                        heldSamples += held(mob) ? 1 : 0;
                     }
                 }
                 if (!bot.isAlive()) {
@@ -1037,6 +1060,22 @@ public final class AgentCombatArenaService {
                 if (hp < lastHp) {
                     hits++;
                     hpLost += lastHp - hp;
+                    int nearest = -1;
+                    for (int slot = 0; slot < session.pack.size(); slot++) {
+                        Monster mob = session.pack.get(slot);
+                        if (mob != null && mob.isAlive() && (nearest < 0 || Math.abs(mob.getPosition().x - bot.getPosition().x)
+                                < Math.abs(session.pack.get(nearest).getPosition().x - bot.getPosition().x))) {
+                            nearest = slot;
+                        }
+                    }
+                    if (nearest >= 0) {
+                        Monster mob = session.pack.get(nearest);
+                        hitsByHeld += held(mob) ? 1 : 0;
+                        hitsByFresh += System.currentTimeMillis() - spawnedAt[nearest] < SURVIVAL_FRESH_MS ? 1 : 0;
+                        hitsByUnhurt += mob.getHp() >= mob.getMaxHp() ? 1 : 0;
+                        hitGaps.add(Math.abs(mob.getPosition().x - bot.getPosition().x));
+                    }
+                    botDrift.add(Math.abs(bot.getPosition().x - session.origin.x));
                 }
                 int mp = bot.getMp();
                 if (mp < lastMp) {
@@ -1058,8 +1097,24 @@ public final class AgentCombatArenaService {
         session.notes.add("SURVIVAL mob=" + session.options.dummyMobId() + " pack=" + targets + " seconds=" + seconds
                 + " warmup=" + warmUpSeconds + " without=" + session.options.without() + " force=" + forced + " kills=" + kills + " hits=" + hits + " hpLost=" + hpLost
                 + " damage=" + damage + " mpSpent=" + mpSpent + " deaths=" + (session.deaths - deathsBefore)
-                + " maxHp=" + bot.getCurrentMaxHp() + " used=[" + used + "]");
+                + " maxHp=" + bot.getCurrentMaxHp() + " hitsByHeld=" + hitsByHeld + " hitsByFresh=" + hitsByFresh
+                + " hitsByUnhurt=" + hitsByUnhurt + " heldPct=" + (mobSamples == 0 ? 0 : heldSamples * 100 / mobSamples)
+                + " hitGapMedian=" + median(hitGaps) + " botDriftMedian=" + median(botDrift) + " used=[" + used + "]");
         clearPack(session);
+    }
+
+    /** Stunned, frozen or webbed: the statuses that stop a monster walking. */
+    private static boolean held(Monster mob) {
+        return mob.isBuffed(MonsterStatus.STUN) || mob.isBuffed(MonsterStatus.FREEZE) || mob.isBuffed(MonsterStatus.SHADOW_WEB);
+    }
+
+    private static int median(List<Integer> values) {
+        if (values.isEmpty()) {
+            return -1;
+        }
+        List<Integer> sorted = new ArrayList<>(values);
+        java.util.Collections.sort(sorted);
+        return sorted.get(sorted.size() / 2);
     }
 
     /** A stock monster of the run's {@code dummy} id at the pack position of {@code slot}; null when it does not exist. */

@@ -6341,6 +6341,10 @@ tuning:
     # Purpose: How often a survival trial reads the Agent's HP and the monsters' HP while the fight runs.
     # Technical: A drop in HP between two readings counts as one hit and the Agent is healed to full after each reading, so a longer interval merges hits and a death inside one interval hides damage.
     server.agents.diagnostics.arena.AgentCombatArenaService.SURVIVAL_SAMPLE_MS: '200'
+    # Values: a positive integer; unit: milliseconds. Recommended: 2000-4000; about the time a replacement monster needs to turn and take its first steps.
+    # Purpose: How long after it appears a survival trial's replacement monster counts as freshly spawned when a hit is attributed to it.
+    # Technical: Each hit is attributed to the nearest living monster; hits by one younger than this point at the respawn slots sitting on the Agent, not at anything a skill could prevent.
+    server.agents.diagnostics.arena.AgentCombatArenaService.SURVIVAL_FRESH_MS: '3000'
     # Values: a positive integer; unit: map pixels. Recommended: 120-200; far enough that a monster has to walk to the Agent, near enough to stay on the arena platform.
     # Purpose: Distance between neighbouring monsters of a survival trial; they alternate sides of the arena origin at this spacing.
     # Technical: Monsters respawn at these slots as they die, so a spacing inside melee reach would put every respawn in contact at once and no stun, slow or push could show in the hits taken.
