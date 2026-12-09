@@ -2181,6 +2181,10 @@ tuning:
     # Purpose: Controls how long Agents wait or remain in ranged retreat threshold horizontal. Higher values make the pause or activity last longer; lower values make them move on sooner.
     # Technical: the "combat config" component consumes this as an integer. Domain: non-negative count, capacity, or threshold unless the owning component documents a sentinel.
     server.agents.capabilities.combat.AgentCombatConfig.RANGED_RETREAT_THRESHOLD_X: '80'
+    # Values: 'true' or 'false'. Recommended: 'true'; set 'false' to return to spacing measured from the middle of every monster's body.
+    # Purpose: Whether a ranged or magic Agent keeps its distance from the edge of a stunned, frozen or webbed monster's body.
+    # Technical: AgentHeldTargetSpacingPolicy moves the spacing point to the near edge of the held target's body before the grind tick's retreat band and navigation target are worked out; melee Agents and monsters that still walk are unaffected.
+    server.agents.capabilities.combat.AgentHeldTargetSpacingPolicy.ENABLED: 'true'
     # Values: a finite non-negative number. Recommended: 0.45-1.8 around the tested baseline 0.9; benchmark or observe behavior before moving outside this band.
     # Purpose: Controls how strongly support heal target contributes to Agent behavior. Values nearer 1 give it more influence; values nearer 0 give it less.
     # Technical: the "combat config" component consumes this as a decimal number. Domain: decimal ratio; 0.0 means none and 1.0 means the full reference amount unless the owning policy documents a wider range.

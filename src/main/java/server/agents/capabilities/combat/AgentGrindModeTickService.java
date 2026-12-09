@@ -101,6 +101,8 @@ public final class AgentGrindModeTickService {
             attackPlan = AgentCombatPlanRuntime.planAttack(entry, agent, target, AgentCombatConfig.cfg);
         }
         attackPlan = AgentGrindRangedEngagementService.walkInUnlessSwingHolds(entry, agent, attackPlan, target);
+        // a held monster still hurts on contact: space from the edge of its body, not from its middle
+        targetPosition = AgentHeldTargetSpacingPolicy.spacingPosition(agentPosition, target, targetPosition);
 
         AgentGrindRangedEngagementService.Result engagement =
                 AgentGrindRangedEngagementService.engage(
