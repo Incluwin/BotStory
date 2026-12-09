@@ -50,9 +50,41 @@ class AgentHeldTargetSpacingPolicyTest {
         assertFalse(AgentHeldTargetSpacingPolicy.held(slowed));
     }
 
+    private static AgentHeldTargetSpacingPolicy.HeldBody heldAt(int x) {
+        return new AgentHeldTargetSpacingPolicy.HeldBody(new Point(x, 0), new Rectangle(x - 68, -128, 134, 106));
+    }
+
     @Test
-    void aWalkingTargetKeepsItsOwnPosition() {
-        Point target = new Point(0, 0);
-        assertSame(target, AgentHeldTargetSpacingPolicy.spacingPosition(new Point(150, 0), mock(Monster.class), target));
+    void aHeldMonsterBesideTheAgentOutranksAFartherTarget() {
+        Point agent = new Point(0, 0);
+        Point target = new Point(400, 0);
+        // a frozen monster 100 px behind the Agent: its body's near edge is 34 px away, inside the 80 px band
+        Point chosen = AgentHeldTargetSpacingPolicy.nearest(agent, target, java.util.List.of(heldAt(-100)), 80, 60);
+        assertEquals(new Point(-34, 0), chosen);
+    }
+
+    @Test
+    void aHeldMonsterOutsideTheBandOrOnAnotherLevelIsIgnored() {
+        Point agent = new Point(0, 0);
+        Point target = new Point(400, 0);
+        assertSame(target, AgentHeldTargetSpacingPolicy.nearest(agent, target, java.util.List.of(heldAt(-300)), 80, 60));
+        AgentHeldTargetSpacingPolicy.HeldBody above = new AgentHeldTargetSpacingPolicy.HeldBody(
+                new Point(-100, -200), new Rectangle(-168, -328, 134, 106));
+        assertSame(target, AgentHeldTargetSpacingPolicy.nearest(agent, target, java.util.List.of(above), 80, 60));
+    }
+
+    @Test
+    void theTargetsOwnEdgeWinsWhenItIsTheNearest() {
+        Point agent = new Point(0, 0);
+        Point ownEdge = new Point(20, 0);
+        assertSame(ownEdge, AgentHeldTargetSpacingPolicy.nearest(agent, ownEdge, java.util.List.of(heldAt(-100)), 80, 60));
+    }
+
+    @Test
+    void anAgentInsideAnotherHeldBodyRetreatsFromThatBodysMiddle() {
+        Point agent = new Point(0, 0);
+        Point target = new Point(400, 0);
+        assertEquals(new Point(-30, 0),
+                AgentHeldTargetSpacingPolicy.nearest(agent, target, java.util.List.of(heldAt(-30)), 80, 60));
     }
 }
