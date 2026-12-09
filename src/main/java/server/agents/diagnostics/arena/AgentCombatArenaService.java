@@ -83,6 +83,7 @@ public final class AgentCombatArenaService {
     private static final double CAST_RATE_TOLERANCE = config.AgentTuning.doubleValue("server.agents.diagnostics.arena.AgentCombatArenaService.CAST_RATE_TOLERANCE");
     private static final double UNDERUSE_RATIO = config.AgentTuning.doubleValue("server.agents.diagnostics.arena.AgentCombatArenaService.UNDERUSE_RATIO");
     private static final int SURVIVAL_SPACING_PX = config.AgentTuning.intValue("server.agents.diagnostics.arena.AgentCombatArenaService.SURVIVAL_SPACING_PX");
+    private static final int SURVIVAL_MIN_GAP_PX = config.AgentTuning.intValue("server.agents.diagnostics.arena.AgentCombatArenaService.SURVIVAL_MIN_GAP_PX");
     private static final long SURVIVAL_FRESH_MS = config.AgentTuning.longValue("server.agents.diagnostics.arena.AgentCombatArenaService.SURVIVAL_FRESH_MS");
     private static final long SURVIVAL_SAMPLE_MS = config.AgentTuning.longValue("server.agents.diagnostics.arena.AgentCombatArenaService.SURVIVAL_SAMPLE_MS");
     private static final int PACK_SPACING_PX = config.AgentTuning.intValue("server.agents.diagnostics.arena.AgentCombatArenaService.PACK_SPACING_PX");
@@ -1123,11 +1124,19 @@ public final class AgentCombatArenaService {
         if (mob == null) {
             return null;
         }
+        // Measured from where the Agent stands now, not from the origin: a melee Agent walks onto the
+        // origin's slots within seconds, and a monster that appears on top of it lands a hit no skill
+        // could have prevented (76 of a Hero's 77 hits in the first traced run).
         Point origin = session.origin;
+        int from = session.bot.getPosition() == null ? origin.x : session.bot.getPosition().x;
         int side = slot % 2 == 0 ? 1 : -1;
-        Point at = new Point(origin.x + side * SURVIVAL_SPACING_PX * (1 + slot / 2), origin.y);
+        int reach = SURVIVAL_MIN_GAP_PX + SURVIVAL_SPACING_PX * (slot / 2);
+        Point at = new Point(from + side * reach, origin.y);
         if (session.map.getPointBelow(at) == null) {
-            at = new Point(origin.x + side * SURVIVAL_SPACING_PX, origin.y);
+            at = new Point(from - side * reach, origin.y);  // platform end: the same distance on the other side
+        }
+        if (session.map.getPointBelow(at) == null) {
+            at = new Point(origin.x + (from > origin.x ? -1 : 1) * SURVIVAL_MIN_GAP_PX, origin.y);
         }
         session.map.spawnMonsterOnGroundBelow(mob, at);
         return mob;

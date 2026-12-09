@@ -6349,6 +6349,10 @@ tuning:
     # Purpose: Distance between neighbouring monsters of a survival trial; they alternate sides of the arena origin at this spacing.
     # Technical: Monsters respawn at these slots as they die, so a spacing inside melee reach would put every respawn in contact at once and no stun, slow or push could show in the hits taken.
     server.agents.diagnostics.arena.AgentCombatArenaService.SURVIVAL_SPACING_PX: '150'
+    # Values: a positive integer; unit: map pixels. Recommended: 250-400; more than a wide monster's body plus a melee swing, less than half the arena platform.
+    # Purpose: The nearest a survival trial's monster may appear to where the Agent is standing at that moment, on either side.
+    # Technical: Slots are measured from the Agent's current x and fall back to the other side at a platform end; nearer than this a fresh monster overlaps the Agent's touch box before it has moved.
+    server.agents.diagnostics.arena.AgentCombatArenaService.SURVIVAL_MIN_GAP_PX: '300'
     # Values: a non-negative integer; unit: milliseconds. Recommended: 12000-20000; longer than the gap between two buff casts (measured at roughly 5s) so a bar still being cast is not mistaken for a settled one.
     # Purpose: How long the arena waits with no new buff cast before it calls the warm-up finished.
     # Technical: Each buff costs an attack cooldown, so a freshly shaped Agent would spend a whole trial buffing; the arena pre-buffs until the last skill action is older than this, and the same window doubles as the floor when nothing is cast at all.
