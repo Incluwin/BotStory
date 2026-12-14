@@ -1877,7 +1877,7 @@
           <int name="mpCon" value="32" />
           <int name="damage" value="170" />
           <int name="bulletCount" value="4" />
-        <int name="attackCount" value="6" /></imgdir>
+        </imgdir>
       </imgdir>
       <imgdir name="effect">
         <canvas name="0" width="1" height="1">
