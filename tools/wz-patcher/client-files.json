@@ -139,8 +139,8 @@
  },
  {
   "path": "Kaentake.dll",
-  "size": 659968,
-  "sha256": "0b64ee19c0f2836632e3f62862a31af510b435be8d8c83a13464c45581a37bed",
+  "size": 676352,
+  "sha256": "2161e0f95dc5a9f291135f5339380d69611dfdc3908383f100808182aefa3983",
   "source": "Incluwin/kaentake build (Launch Game.exe = Kaentake.exe)"
  },
  {
@@ -151,8 +151,8 @@
  },
  {
   "path": "Launch Game.exe",
-  "size": 94208,
-  "sha256": "a7121c82a17a84e38639d841d61bbc0d1dc5eadb03ff6312172d706a639acbe2",
+  "size": 100352,
+  "sha256": "76e422b1f84a4e0933b7cc9ea946e402609527dd0a63f74939e33d1e281039e7",
   "source": "Incluwin/kaentake build (Launch Game.exe = Kaentake.exe)"
  },
  {
@@ -247,8 +247,8 @@
  },
  {
   "path": "Skill.wz",
-  "size": 122792242,
-  "sha256": "8045447017980c2cc558a4e48b67d9ccc969d8d8cbf4e7ad4137f5f14e171009",
+  "size": 122792235,
+  "sha256": "6c53a92fd5552868eb73ed90216bbfb31fc386f6e3a8b0cd74183376ff130d96",
   "source": "BotStory WZ patcher (tools/wz-patcher)"
  },
  {
