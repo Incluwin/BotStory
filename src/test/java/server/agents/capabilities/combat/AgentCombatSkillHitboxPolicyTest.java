@@ -120,4 +120,29 @@ class AgentCombatSkillHitboxPolicyTest {
         assertEquals(new Rectangle(105, 168, 95, 4), ironArrow);
         assertEquals(new Rectangle(105, 140, 95, 60), avenger);
     }
+
+    @Test
+    void bigBangCoversBothSidesOfTheCasterAsMeasuredInTheClient() {
+        Character agent = mock(Character.class);
+        when(agent.getPosition()).thenReturn(new Point(100, 200));
+        when(agent.getSkills()).thenReturn(java.util.Map.of());
+        StatEffect effect = mock(StatEffect.class);
+        when(effect.getRange()).thenReturn(0);
+
+        for (int bigBang : new int[]{constants.skills.FPArchMage.BIG_BANG, constants.skills.ILArchMage.BIG_BANG,
+                constants.skills.Bishop.BIG_BANG}) {
+            Rectangle right = AgentCombatSkillHitboxPolicy.fallbackSkillHitBox(
+                    effect, agent, false, AgentAttackRoute.MAGIC, bigBang, null);
+            Rectangle left = AgentCombatSkillHitboxPolicy.fallbackSkillHitBox(
+                    effect, agent, true, AgentAttackRoute.MAGIC, bigBang, null);
+
+            assertEquals(new Rectangle(10, 150, 180, 100), right);
+            assertEquals(right, left, "facing does not move a burst around the caster");
+            // the client hit a 46 px wide target centred 105 px away on either side and missed it at 125 px
+            assertTrue(right.intersects(new Rectangle(100 + 105 - 23, 150, 46, 30)));
+            assertTrue(right.intersects(new Rectangle(100 - 105 - 23, 150, 46, 30)));
+            assertFalse(right.intersects(new Rectangle(100 + 125 - 23, 150, 46, 30)));
+            assertFalse(right.intersects(new Rectangle(100 - 125 - 23, 150, 46, 30)));
+        }
+    }
 }

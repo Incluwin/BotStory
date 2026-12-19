@@ -2,9 +2,12 @@ package server.agents.capabilities.combat;
 
 import client.Character;
 import client.Skill;
+import constants.skills.Bishop;
 import constants.skills.Crossbowman;
+import constants.skills.FPArchMage;
 import constants.skills.Hermit;
 import constants.skills.Hunter;
+import constants.skills.ILArchMage;
 import constants.skills.Brawler;
 import constants.skills.NightWalker;
 import server.StatEffect;
@@ -25,6 +28,21 @@ public final class AgentCombatSkillHitboxPolicy {
             Crossbowman.IRON_ARROW, new ProjectileVerticalReach(32, -28),
             Hermit.AVENGER, new ProjectileVerticalReach(60, 0),
             NightWalker.AVENGER, new ProjectileVerticalReach(60, 0)
+    );
+
+    /**
+     * Skills with no lt/rb in the data that the client lands as a burst around the caster, not as a projectile line.
+     * Big Bang, measured in the client 2026-12-15 (tools/balance/SERVER_FACTS.md): a 46 px wide target is hit at
+     * 84-105 px in front and at 105 px behind the caster, and missed from 125 px on either side, whatever the
+     * charge time; a target one level (240 px) above is missed. The projectile fallback gave a bot 400 px in front
+     * and nothing behind. The height is not measured: it keeps the projectile band.
+     */
+    private record CasterArea(int halfWidth) { }
+
+    private static final Map<Integer, CasterArea> CASTER_CENTRED_AREA = Map.of(
+            FPArchMage.BIG_BANG, new CasterArea(90),
+            ILArchMage.BIG_BANG, new CasterArea(90),
+            Bishop.BIG_BANG, new CasterArea(90)
     );
 
     private static final Set<Integer> STRIKE_POINT_ANCHORED_AOE_SKILL_IDS = Set.of(
@@ -111,6 +129,13 @@ public final class AgentCombatSkillHitboxPolicy {
         }
         if (effect == null || agent == null) {
             return null;
+        }
+
+        CasterArea area = CASTER_CENTRED_AREA.get(skillId);
+        if (area != null) {
+            Rectangle band = AgentProjectileHitbox.clientProjectileHitBox(agent, facingLeft, 1f);
+            return band == null ? null
+                    : new Rectangle(agent.getPosition().x - area.halfWidth(), band.y, 2 * area.halfWidth(), band.height);
         }
 
         ProjectileVerticalReach reach = PIERCE_LINE_PROJECTILE_REACH.get(skillId);
