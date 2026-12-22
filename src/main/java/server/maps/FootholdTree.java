@@ -23,7 +23,6 @@ package server.maps;
 
 import java.awt.*;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -44,6 +43,7 @@ public class FootholdTree {
     private int minDropX;
     private boolean hasDropX; // the first foothold sets both bounds, so a map entirely on one side of x 0 isn't stretched to 0
     private int minimumZMass = -1;
+    private volatile Spans spans; // of this node's footholds; made on the first lookup, dropped by an insert
 
     public FootholdTree(Point p1, Point p2) {
         this.p1 = p1;
@@ -84,6 +84,7 @@ public class FootholdTree {
                 (f.getX1() >= p1.x && f.getX2() <= p2.x &&
                         f.getY1() >= p1.y && f.getY2() <= p2.y)) {
             footholds.add(f);
+            spans = null;
         } else {
             if (nw == null) {
                 nw = new FootholdTree(p1, center, depth + 1);
@@ -103,23 +104,37 @@ public class FootholdTree {
         }
     }
 
-    private void collectXMatches(Point p, List<Foothold> list) {
-        for (Foothold foothold : footholds) {
-            if (foothold.getX1() <= p.x && foothold.getX2() >= p.x) {
-                list.add(foothold);
+    /** This node's non-wall footholds with their x spans side by side: ground lookups scan them millions of times a minute. */
+    private record Spans(Foothold[] footholds, int[] x1, int[] x2) {
+        static Spans of(List<Foothold> footholds) {
+            Foothold[] floors = footholds.stream().filter(foothold -> !foothold.isWall()).toArray(Foothold[]::new);
+            int[] x1 = new int[floors.length];
+            int[] x2 = new int[floors.length];
+            for (int i = 0; i < floors.length; i++) {
+                x1[i] = floors[i].getX1();
+                x2[i] = floors[i].getX2();
             }
+            return new Spans(floors, x1, x2);
         }
-        if (nw != null) {
-            if (p.x <= center.x && p.y <= center.y) {
-                nw.collectXMatches(p, list);
-            } else if (p.x > center.x && p.y <= center.y) {
-                ne.collectXMatches(p, list);
-            } else if (p.x <= center.x && p.y > center.y) {
-                sw.collectXMatches(p, list);
-            } else {
-                se.collectXMatches(p, list);
-            }
+    }
+
+    private Spans spans() {
+        Spans current = spans;
+        if (current == null) {
+            current = Spans.of(footholds);
+            spans = current;
         }
+        return current;
+    }
+
+    private FootholdTree childAt(Point p) {
+        if (nw == null) {
+            return null;
+        }
+        if (p.x <= center.x) {
+            return p.y <= center.y ? nw : sw;
+        }
+        return p.y <= center.y ? ne : se;
     }
 
     private Foothold findWallR(Point p1, Point p2) {
@@ -164,42 +179,40 @@ public class FootholdTree {
         return findWallR(p1, p2);
     }
 
+    /** The highest floor at or below {@code p}, by its height at p.x; the lower id of two at one height. */
     public Foothold findBelow(Point p) {
-        List<Foothold> xMatches = new ArrayList<>();
-        collectXMatches(p, xMatches);
-        // Foothold.compareTo compares overlapping vertical spans as equal, which is
-        // not transitive for a mixed set of slopes and horizontals. Large tower maps
-        // can therefore make TimSort reject the comparison contract. At a fixed x,
-        // findBelow only needs the actual crossing height, so sort by that total key.
-        xMatches.sort(Comparator
-                .comparingDouble((Foothold foothold) -> footingY(foothold, p.x))
-                .thenComparingInt(Foothold::getId));
-        for (Foothold fh : xMatches) {
-            if (!fh.isWall()) {
-                if (fh.getY1() != fh.getY2()) {
-                    int calcY;
-                    double s1 = Math.abs(fh.getY2() - fh.getY1());
-                    double s2 = Math.abs(fh.getX2() - fh.getX1());
-                    double s4 = Math.abs(p.x - fh.getX1());
-                    double alpha = Math.atan(s2 / s1);
-                    double beta = Math.atan(s1 / s2);
-                    double s5 = Math.cos(alpha) * (s4 / Math.cos(beta));
-                    if (fh.getY2() < fh.getY1()) {
-                        calcY = fh.getY1() - (int) s5;
-                    } else {
-                        calcY = fh.getY1() + (int) s5;
-                    }
-                    if (calcY >= p.y) {
-                        return fh;
-                    }
-                } else {
-                    if (fh.getY1() >= p.y) {
-                        return fh;
-                    }
+        Foothold best = null;
+        double bestY = 0;
+        for (FootholdTree node = this; node != null; node = node.childAt(p)) {
+            Spans floors = node.spans();
+            for (int i = 0; i < floors.x1.length; i++) {
+                if (floors.x1[i] > p.x || floors.x2[i] < p.x) {
+                    continue;
+                }
+                Foothold foothold = floors.footholds[i];
+                double y = footingY(foothold, p.x);
+                int order = best == null ? -1 : Double.compare(y, bestY);
+                if ((order < 0 || order == 0 && foothold.getId() < best.getId()) && landingY(foothold, p.x) >= p.y) {
+                    best = foothold;
+                    bestY = y;
                 }
             }
         }
-        return null;
+        return best;
+    }
+
+    /** The whole-pixel height a fall at {@code x} lands on, rounded as the client rounds it. */
+    private static int landingY(Foothold fh, int x) {
+        if (fh.getY1() == fh.getY2()) {
+            return fh.getY1();
+        }
+        double s1 = Math.abs(fh.getY2() - fh.getY1());
+        double s2 = Math.abs(fh.getX2() - fh.getX1());
+        double s4 = Math.abs(x - fh.getX1());
+        double alpha = Math.atan(s2 / s1);
+        double beta = Math.atan(s1 / s2);
+        double s5 = Math.cos(alpha) * (s4 / Math.cos(beta));
+        return fh.getY2() < fh.getY1() ? fh.getY1() - (int) s5 : fh.getY1() + (int) s5;
     }
 
     private static double footingY(Foothold foothold, int x) {

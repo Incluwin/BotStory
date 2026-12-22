@@ -13,7 +13,11 @@ public final class AgentMobTouchRuntime {
     }
 
     public static boolean isMobTouchingAgent(AgentRuntimeEntry entry, Character agent, Monster mob, int sweepHeight) {
-        Rectangle agentBounds = agentTouchBounds(entry, agent, sweepHeight);
+        return isMobTouching(agentTouchBounds(entry, agent, sweepHeight), mob);
+    }
+
+    /** {@link #isMobTouchingAgent} with the Agent's {@link #agentTouchBounds}, for a check against many monsters. */
+    public static boolean isMobTouching(Rectangle agentBounds, Monster mob) {
         Rectangle mobBounds = AgentMobHitboxProvider.getInstance().getMobBounds(mob);
         if (mobBounds == null) {
             return false;

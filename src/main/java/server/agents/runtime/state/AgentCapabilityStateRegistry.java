@@ -16,7 +16,10 @@ public final class AgentCapabilityStateRegistry {
         if (key == null) {
             throw new IllegalArgumentException("Capability state key is required");
         }
-        Object state = states.computeIfAbsent(key.id(), ignored -> key.create());
+        Object state = states.get(key.id()); // nearly always there; computeIfAbsent may lock its bin even then
+        if (state == null) {
+            state = states.computeIfAbsent(key.id(), ignored -> key.create());
+        }
         return cast(key, state);
     }
 

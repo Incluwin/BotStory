@@ -18,6 +18,7 @@ import server.agents.runtime.AgentRuntimeRegistry;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Agent-owned equipment boundary over the remaining legacy optimizer.
@@ -131,6 +132,11 @@ public final class AgentEquipmentService {
 
     public static boolean shouldReserveOwnedItem(Character agent, Item item) {
         return AgentEquipmentReservePolicy.shouldReserveOwnedItem(agent, item);
+    }
+
+    /** The bag items {@link #shouldReserveOwnedItem} holds back, by identity: one pass for a whole bag. */
+    public static Set<Item> reservedBagItems(Character agent) {
+        return AgentEquipmentReservePolicy.collectPotentialSelfUpgradeItems(agent);
     }
 
     public static boolean wouldReserveIncomingItem(Character agent, Equip equip) {

@@ -1538,8 +1538,8 @@ class BotCombatManagerTest {
 
         try (MockedStatic<AgentMobTouchRuntime> combat =
                      Mockito.mockStatic(AgentMobTouchRuntime.class, Mockito.CALLS_REAL_METHODS)) {
-            combat.when(() -> AgentMobTouchRuntime.isMobTouchingAgent(any(AgentRuntimeEntry.class), any(Character.class),
-                    any(Monster.class), anyInt())).thenReturn(true);
+            combat.when(() -> AgentMobTouchRuntime.isMobTouching(any(Rectangle.class), any(Monster.class)))
+                    .thenReturn(true);
             runWithStubbedBotAfter(() -> AgentCombatDamageRuntime.tickMobDamage(
                     entry, bot, AgentCombatConfig.cfg, AgentMovementTimers::tickDown));
         }
@@ -1559,8 +1559,8 @@ class BotCombatManagerTest {
 
         try (MockedStatic<AgentMobTouchRuntime> combat =
                      Mockito.mockStatic(AgentMobTouchRuntime.class, Mockito.CALLS_REAL_METHODS)) {
-            combat.when(() -> AgentMobTouchRuntime.isMobTouchingAgent(any(AgentRuntimeEntry.class), any(Character.class),
-                    any(Monster.class), anyInt())).thenReturn(true);
+            combat.when(() -> AgentMobTouchRuntime.isMobTouching(any(Rectangle.class), any(Monster.class)))
+                    .thenReturn(true);
             runWithStubbedBotAfter(() -> AgentCombatDamageRuntime.tickMobDamage(
                     entry, bot, AgentCombatConfig.cfg, AgentMovementTimers::tickDown));
         }

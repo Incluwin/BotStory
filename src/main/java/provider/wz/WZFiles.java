@@ -21,13 +21,19 @@ public enum WZFiles {
     public static final String DIRECTORY = getWzDirectory();
 
     private final String fileName;
+    private volatile Path file; // asked for on every monster hitbox read
 
     WZFiles(String name) {
         this.fileName = name + ".wz";
     }
 
     public Path getFile() {
-        return Path.of(DIRECTORY, fileName);
+        Path path = file;
+        if (path == null) { // DIRECTORY is not set yet while the constants are made
+            path = Path.of(DIRECTORY, fileName);
+            file = path;
+        }
+        return path;
     }
 
     public String getFilePath() {

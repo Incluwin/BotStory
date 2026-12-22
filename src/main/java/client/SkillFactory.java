@@ -517,23 +517,24 @@ public class SkillFactory {
         return hasExplicitAction;
     }
 
-    public static String getSkillName(int skillid) {
-        Data data = DataProviderFactory.getDataProvider(WZFiles.STRING).getData("Skill.img");
-        StringBuilder skill = new StringBuilder();
-        skill.append(skillid);
-        if (skill.length() == 4) {
-            skill.delete(0, 4);
-            skill.append("000").append(skillid);
-        }
-        if (data.getChildByPath(skill.toString()) != null) {
-            for (Data skilldata : data.getChildByPath(skill.toString()).getChildren()) {
-                if (skilldata.getName().equals("name")) {
-                    return DataTool.getString(skilldata, null);
+    private static final class SkillNames {
+        /** Read once: String.wz's Skill.img is parsed whole on every getData, and Agents name a skill on every buff cast. */
+        private static final Map<Integer, String> BY_ID = load();
+
+        private static Map<Integer, String> load() {
+            Map<Integer, String> names = new HashMap<>();
+            for (Data skill : DataProviderFactory.getDataProvider(WZFiles.STRING).getData("Skill.img").getChildren()) {
+                String name = DataTool.getString("name", skill, null);
+                if (name != null && skill.getName().matches("\\d{7,8}")) { // the rest are job books ("000", "112")
+                    names.put(Integer.parseInt(skill.getName()), name);
                 }
             }
+            return Map.copyOf(names);
         }
+    }
 
-        return null;
+    public static String getSkillName(int skillid) {
+        return SkillNames.BY_ID.get(skillid);
     }
 
     /**

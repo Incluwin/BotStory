@@ -23,6 +23,7 @@ import server.life.autonomy.BossAction;
 import server.maps.MapleMap;
 
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntUnaryOperator;
@@ -117,10 +118,11 @@ public final class AgentCombatDamageRuntime {
             }
             if (bot.getHp() <= 0) return;
 
+            Rectangle botBounds = AgentMobTouchRuntime.agentTouchBounds(entry, bot, config.MOB_TOUCH_SWEEP_HEIGHT);
             for (Monster mob : server.agents.perception.AgentMapPerception.monsters(bot.getMap())) {
                 if (!AgentCombatTargetEligibilityPolicy.isHostileLivingMonster(mob)) continue;
                 if (AgentMobTouchPolicy.ignoresTouchDamage(mob.getId())) continue;
-                if (AgentMobTouchRuntime.isMobTouchingAgent(entry, bot, mob, config.MOB_TOUCH_SWEEP_HEIGHT)) {
+                if (AgentMobTouchRuntime.isMobTouching(botBounds, mob)) {
                     applyMobHit(entry, bot, mob, config);
                     return;
                 }

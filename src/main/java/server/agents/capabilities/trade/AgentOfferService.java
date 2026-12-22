@@ -476,6 +476,7 @@ public final class AgentOfferService {
 
     private static List<Equip> collectOfferableEquips(Character donor) {
         Inventory equipInv = donor.getInventory(InventoryType.EQUIP);
+        Set<Item> kept = AgentEquipmentService.reservedBagItems(donor);
         List<Equip> offerable = new ArrayList<>();
         for (Item item : equipInv.list()) {
             if (!(item instanceof Equip equip) || inventory().isCashItem(item.getItemId())) {
@@ -484,7 +485,7 @@ public final class AgentOfferService {
             if (item.isUntradeable() && !ItemRestrictionPolicy.allowsUntradeable(donor, item.getItemId())) {
                 continue;
             }
-            if (AgentEquipmentService.shouldReserveOwnedItem(donor, item)) {
+            if (kept.contains(item)) {
                 continue;
             }
             offerable.add(equip);
