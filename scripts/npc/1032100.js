@@ -77,7 +77,9 @@ function action(mode, type, selection) {
                 cm.sendYesNo("So you want to make a Black Feather? To do that you need #b1 Flaming Feather#k, #b1 Moon Rock#k and #b1 Black Crystal#k. Throw in 30,000 mesos and I'll make it for you. Oh yeah, this piece of feather is a very special item, so if you drop it by any chance, it'll disappear, as well as you won't be able to give it away to someone else.");
             }
         } else if (status == 3) {
-            if (selected == 0) {
+            if (!cm.canHold([4011007, 4021009, 4031042][selected], 1)) {
+                cm.sendNext("Your etc. inventory is full. Please make room for the " + item + " first.");
+            } else if (selected == 0) {
                 if (cm.haveItem(4011000) && cm.haveItem(4011001) && cm.haveItem(4011002) && cm.haveItem(4011003) && cm.haveItem(4011004) && cm.haveItem(4011005) && cm.haveItem(4011006) && cm.getMeso() >= 10000) {
                     cm.gainMeso(-10000);
                     for (var i = 4011000; i < 4011007; i++) {

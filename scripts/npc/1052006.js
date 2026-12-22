@@ -34,12 +34,13 @@ function action(mode, type, selection) {
     } else if (status == 1) {
         if (cm.getMeso() < cost) {
             cm.sendOk("You do not have enough mesos.");
+        } else if (selection < 0 || selection >= zones) {
+            cm.getClient().disconnect(false, false);
+            return;
+        } else if (!cm.canHold(4031036 + selection, 1)) {
+            cm.sendOk("Please make room for the ticket in your etc. inventory first.");
         } else {
             cm.gainMeso(-cost);
-            if (selection < 0 || selection > zones) {
-                cm.getClient().disconnect(false, false);
-                return;
-            }
             cm.gainItem(4031036 + selection, 1);
         }
         cm.dispose();

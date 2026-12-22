@@ -77,12 +77,14 @@ function action(mode, type, selection) {
         if (amount == 0) {
             cm.sendOk("If you're not going to buy anything, then I've got nothing to sell neither.");
             cm.dispose();
+            return;
         }
         cm.sendYesNo("Are you sure you want to buy #r" + amount + " #t" + item[selected] + "(s)##k? It'll cost you " + cost[selected] + " mesos per #t" + item[selected] + "#, which will cost you #r" + totalcost + " mesos#k in total.");
     } else if (status == 3) {
-        if (cm.getMeso() < totalcost || !cm.canHold(item[selected])) {
+        if (cm.getMeso() < totalcost || !cm.canHold(item[selected], amount)) {
             cm.sendNext("Are you sure you have enough mesos? Please check and see if your etc. or use inventory is full, or if you have at least #r" + totalcost + "#k mesos.");
             cm.dispose();
+            return;
         }
         cm.sendNext("Thank you. If you ever find yourself needing items down the road, make sure to drop by here. I may have gotten old over the years, but I can still make magic items with ease.");
         cm.gainMeso(-totalcost);

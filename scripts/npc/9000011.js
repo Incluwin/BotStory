@@ -49,11 +49,15 @@ function action(mode, type, selection) {
                     cm.sendNext("You've entered the event already in the past hour.");
                 } else if (!cm.canHold(4031019)) {
                     cm.sendNext("Save up some space in your inventory.");
-                } else if (cm.getChannelServer().getEvent() > -1 && !cm.haveItem(4031019)) {
+                } else if (cm.getEvent() != null && cm.getEvent().getLimit() > 0 && !cm.haveItem(4031019)) {
                     cm.getPlayer().saveLocation("EVENT");
                     cm.getPlayer().setChalkboard(null);
                     marr.setCustomData("" + cm.getCurrentTime());
-                    cm.warp(cm.getChannelServer().getEvent(), cm.getChannelServer().getEvent() == 109080000 || cm.getChannelServer().getEvent() == 109080010 ? 0 : "join00");
+                    if (cm.getEvent().getMapId() == 109080000 || cm.getEvent().getMapId() == 109060001) { // as 9000001
+                        cm.divideTeams();
+                    }
+                    cm.getEvent().minusLimit();
+                    cm.warp(cm.getEvent().getMapId(), 0);
                 } else {
                     cm.sendNext("Either the event has not been started, you already have the #bScroll of Secrets#k, or you have already participated in this event within the last 24 hours. Please try again later!");
                 }
@@ -87,7 +91,7 @@ function action(mode, type, selection) {
                 cm.dispose();
             }
         } else if (status == 10) {
-            if (selection < 0 || selection > quantities.length) {
+            if (selection < 0 || selection >= quantities.length) {
                 return;
             }
             var ite = 4031332 + selection;
