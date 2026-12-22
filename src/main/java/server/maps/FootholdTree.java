@@ -43,7 +43,7 @@ public class FootholdTree {
     private int minDropX;
     private boolean hasDropX; // the first foothold sets both bounds, so a map entirely on one side of x 0 isn't stretched to 0
     private int minimumZMass = -1;
-    private volatile Spans spans; // of this node's footholds; made on the first lookup, dropped by an insert
+    private volatile Columns columns; // of this node's footholds; made on the first lookup, dropped by an insert
 
     public FootholdTree(Point p1, Point p2) {
         this.p1 = p1;
@@ -84,7 +84,7 @@ public class FootholdTree {
                 (f.getX1() >= p1.x && f.getX2() <= p2.x &&
                         f.getY1() >= p1.y && f.getY2() <= p2.y)) {
             footholds.add(f);
-            spans = null;
+            columns = null;
         } else {
             if (nw == null) {
                 nw = new FootholdTree(p1, center, depth + 1);
@@ -104,25 +104,46 @@ public class FootholdTree {
         }
     }
 
-    /** This node's non-wall footholds with their x spans side by side: ground lookups scan them millions of times a minute. */
-    private record Spans(Foothold[] footholds, int[] x1, int[] x2) {
-        static Spans of(List<Foothold> footholds) {
-            Foothold[] floors = footholds.stream().filter(foothold -> !foothold.isWall()).toArray(Foothold[]::new);
-            int[] x1 = new int[floors.length];
-            int[] x2 = new int[floors.length];
-            for (int i = 0; i < floors.length; i++) {
-                x1[i] = floors[i].getX1();
-                x2[i] = floors[i].getX2();
+    /**
+     * This node's non-wall footholds by x: column {@code (x - left) >> COLUMN_SHIFT} holds every one that reaches into
+     * it. Agents look for the ground hundreds of thousands of times a minute, and a town's top node alone holds
+     * hundreds of footholds, of which a handful cross any one x.
+     */
+    private record Columns(int left, Foothold[][] columns) {
+        private static final int COLUMN_SHIFT = 6;
+        private static final Foothold[] NONE = {};
+
+        static Columns of(List<Foothold> footholds) {
+            List<Foothold> floors = footholds.stream()
+                    .filter(foothold -> foothold.getX1() < foothold.getX2()).toList(); // no x lies on any other
+            if (floors.isEmpty()) {
+                return new Columns(0, new Foothold[0][]);
             }
-            return new Spans(floors, x1, x2);
+            int left = floors.stream().mapToInt(Foothold::getX1).min().getAsInt();
+            int right = floors.stream().mapToInt(Foothold::getX2).max().getAsInt();
+            List<List<Foothold>> columns = new ArrayList<>();
+            for (int column = 0; column <= (right - left) >> COLUMN_SHIFT; column++) {
+                columns.add(new ArrayList<>());
+            }
+            for (Foothold floor : floors) {
+                for (int column = (floor.getX1() - left) >> COLUMN_SHIFT; column <= (floor.getX2() - left) >> COLUMN_SHIFT; column++) {
+                    columns.get(column).add(floor);
+                }
+            }
+            return new Columns(left, columns.stream().map(column -> column.toArray(Foothold[]::new)).toArray(Foothold[][]::new));
+        }
+
+        Foothold[] at(int x) {
+            int column = (x - left) >> COLUMN_SHIFT;
+            return column < 0 || column >= columns.length ? NONE : columns[column];
         }
     }
 
-    private Spans spans() {
-        Spans current = spans;
+    private Columns columns() {
+        Columns current = columns;
         if (current == null) {
-            current = Spans.of(footholds);
-            spans = current;
+            current = Columns.of(footholds);
+            columns = current;
         }
         return current;
     }
@@ -184,21 +205,25 @@ public class FootholdTree {
         Foothold best = null;
         double bestY = 0;
         for (FootholdTree node = this; node != null; node = node.childAt(p)) {
-            Spans floors = node.spans();
-            for (int i = 0; i < floors.x1.length; i++) {
-                if (floors.x1[i] > p.x || floors.x2[i] < p.x) {
+            for (Foothold foothold : node.columns().at(p.x)) {
+                if (foothold.getX1() > p.x || foothold.getX2() < p.x) {
                     continue;
                 }
-                Foothold foothold = floors.footholds[i];
                 double y = footingY(foothold, p.x);
                 int order = best == null ? -1 : Double.compare(y, bestY);
-                if ((order < 0 || order == 0 && foothold.getId() < best.getId()) && landingY(foothold, p.x) >= p.y) {
+                if ((order < 0 || order == 0 && foothold.getId() < best.getId()) && isAtOrBelow(foothold, y, p)) {
                     best = foothold;
                     bestY = y;
                 }
             }
         }
         return best;
+    }
+
+    /** Whether a fall from {@code p} lands on it; {@code y} is its height at p.x, less than a pixel off the landing. */
+    private static boolean isAtOrBelow(Foothold foothold, double y, Point p) {
+        double drop = y - p.y;
+        return drop > 2 || drop >= -2 && landingY(foothold, p.x) >= p.y;
     }
 
     /** The whole-pixel height a fall at {@code x} lands on, rounded as the client rounds it. */
