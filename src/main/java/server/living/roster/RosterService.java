@@ -2314,11 +2314,10 @@ public final class RosterService {
         server.Storage storage = owner.getStorage();
         // Only what the storage can take leaves the haul; the rest waits there.
         long held = meso;
-        meso = Math.min(held, (long) Integer.MAX_VALUE - storage.getMeso());
+        meso = storage.depositMeso(held);
         if (meso <= 0) {
             return "Your storage can hold no more meso.";
         }
-        storage.setMeso((int) (storage.getMeso() + meso));
         owner.saveCharToDB();
         saveHaulMeso(entry, held - meso);
         world.store().event(owner.getId(), persona.id(), "haul.bank", meso + " meso");

@@ -86,6 +86,12 @@ public final class CashOperationHandler extends AbstractPacketHandler {
                         return;
                     }
 
+                    if (action == 0x1E && !CashItemFactory.isPackage(cItem.getItemId())) {
+                        log.warn("Chr {} asked for cash item SN {} as a package, which it is not", chr, snCS);
+                        c.enableCSActions();
+                        return;
+                    }
+
                     if (action == 0x03) { // Item
                         if (ItemConstants.isCashStore(cItem.getItemId()) && chr.getLevel() < 16) {
                             c.enableCSActions();

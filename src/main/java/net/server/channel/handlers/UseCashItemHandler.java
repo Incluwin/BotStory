@@ -77,6 +77,7 @@ import service.NoteService;
 import service.NoteService.PlayerNoteResult;
 import tools.PacketCreator;
 import tools.Pair;
+import tools.Randomizer;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -282,6 +283,9 @@ public final class UseCashItemHandler extends AbstractPacketHandler {
                     return;
                 }
                 eq = player.getInventory(InventoryType.EQUIPPED).getItem((short) equipSlot);
+                if (eq == null) {
+                    return;
+                }
                 eq.setOwner(player.getName());
             } else if (itemId == 5060001 || itemId == 5061000 || itemId == 5061001 || itemId == 5061002 || itemId == 5061003) { // Sealing lock
                 InventoryType type = InventoryType.getByType((byte) p.readInt());
@@ -314,17 +318,18 @@ public final class UseCashItemHandler extends AbstractPacketHandler {
 
                 // double-remove found thanks to BHB
             } else if (itemId == 5060002) { // Incubator
-                byte inventory2 = (byte) p.readInt();
+                InventoryType type2 = InventoryType.getByType((byte) p.readInt());
                 short slot2 = (short) p.readInt();
-                Item item2 = player.getInventory(InventoryType.getByType(inventory2)).getItem(slot2);
+                Item item2 = type2 == null ? null : player.getInventory(type2).getItem(slot2);
                 if (item2 == null) // hacking
                 {
                     return;
                 }
-                if (getIncubatedItem(c, itemId)) {
-                    InventoryManipulator.removeFromSlot(c, InventoryType.getByType(inventory2), slot2, (short) 1, false);
+                if (giveIncubatorReward(c, INCUBATOR_REWARDS.get(Randomizer.nextInt(INCUBATOR_REWARDS.size())))) {
+                    InventoryManipulator.removeFromSlot(c, type2, slot2, (short) 1, false);
                     remove(c, position, itemId);
                 }
+                c.sendPacket(PacketCreator.enableActions());
                 return;
             }
             p.readInt(); // time stamp
@@ -780,19 +785,27 @@ public final class UseCashItemHandler extends AbstractPacketHandler {
         return message != null && !message.isBlank() && message.length() <= MAX_CHALKBOARD_MESSAGE_LENGTH;
     }
 
-    private static boolean getIncubatedItem(Client c, int id) {
-        final int[] ids = {1012070, 1302049, 1302063, 1322027, 2000004, 2000005, 2020013, 2020015, 2040307, 2040509, 2040519, 2040521, 2040533, 2040715, 2040717, 2040810, 2040811, 2070005, 2070006, 4020009,};
-        final int[] quantitys = {1, 1, 1, 1, 240, 200, 200, 200, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 3};
-        int amount = 0;
-        for (int i = 0; i < ids.length; i++) {
-            if (i == id) {
-                amount = quantitys[i];
-            }
-        }
-        if (c.getPlayer().getInventory(InventoryType.getByType((byte) (id / 1000000))).isFull()) {
+    record IncubatorReward(int itemId, short quantity) {
+    }
+
+    static final List<IncubatorReward> INCUBATOR_REWARDS = List.of(
+            new IncubatorReward(1012070, (short) 1), new IncubatorReward(1302049, (short) 1),
+            new IncubatorReward(1302063, (short) 1), new IncubatorReward(1322027, (short) 1),
+            new IncubatorReward(2000004, (short) 240), new IncubatorReward(2000005, (short) 200),
+            new IncubatorReward(2020013, (short) 200), new IncubatorReward(2020015, (short) 200),
+            new IncubatorReward(2040307, (short) 1), new IncubatorReward(2040509, (short) 1),
+            new IncubatorReward(2040519, (short) 1), new IncubatorReward(2040521, (short) 1),
+            new IncubatorReward(2040533, (short) 1), new IncubatorReward(2040715, (short) 1),
+            new IncubatorReward(2040717, (short) 1), new IncubatorReward(2040810, (short) 1),
+            new IncubatorReward(2040811, (short) 1), new IncubatorReward(2070005, (short) 1),
+            new IncubatorReward(2070006, (short) 1), new IncubatorReward(4020009, (short) 3));
+
+    /** False, with nothing given, when it does not fit: the incubator and what went into it are then kept. */
+    static boolean giveIncubatorReward(Client c, IncubatorReward reward) {
+        if (!InventoryManipulator.checkSpace(c, reward.itemId(), reward.quantity(), "")) {
+            c.sendPacket(PacketCreator.getShowInventoryFull());
             return false;
         }
-        InventoryManipulator.addById(c, id, (short) amount);
-        return true;
+        return InventoryManipulator.addById(c, reward.itemId(), reward.quantity());
     }
 }

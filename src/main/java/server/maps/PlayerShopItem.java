@@ -51,6 +51,11 @@ public class PlayerShopItem {
         return item;
     }
 
+    /** The price of {@code quantity} bundles, at most what a purse can hold. */
+    int priceOf(int quantity) {
+        return (int) Math.min((long) price * quantity, Integer.MAX_VALUE);
+    }
+
     public short getBundles() {
         return bundles;
     }

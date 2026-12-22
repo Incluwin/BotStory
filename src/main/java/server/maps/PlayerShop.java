@@ -293,7 +293,7 @@ public class PlayerShop extends AbstractMapObject {
 
                 visitorLock.lock();
                 try {
-                    int price = (int) Math.min((float) pItem.getPrice() * quantity, Integer.MAX_VALUE);
+                    int price = pItem.priceOf(quantity);
                     int buyerTax = 0;
                     int sellerTax = Trade.getFee(price);
                     int buyerDebit = (int) Math.min(Integer.MAX_VALUE, (long) price + buyerTax);

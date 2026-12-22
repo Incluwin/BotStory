@@ -306,7 +306,7 @@ public class HiredMerchant extends AbstractMapObject {
 
             KarmaManipulator.toggleKarmaFlagToUntradeable(newItem);
 
-            int price = (int) Math.min((float) pItem.getPrice() * quantity, Integer.MAX_VALUE);
+            int price = pItem.priceOf(quantity);
             int proceeds = price - Trade.getFee(price);
             if (c.getPlayer().getMeso() >= price) {
                 if (!canOwnerHoldMerchantMesos(proceeds)) {
@@ -339,19 +339,9 @@ public class HiredMerchant extends AbstractMapObject {
                         owner.addMerchantMesos(proceeds);
                     } else {
                         try (Connection con = DatabaseConnection.getConnection()) {
-                            long merchantMesos = 0;
-                            try (PreparedStatement ps = con.prepareStatement("SELECT MerchantMesos FROM characters WHERE id = ?")) {
-                                ps.setInt(1, ownerId);
-                                try (ResultSet rs = ps.executeQuery()) {
-                                    if (rs.next()) {
-                                        merchantMesos = rs.getInt(1);
-                                    }
-                                }
-                            }
-                            merchantMesos += proceeds;
-
-                            try (PreparedStatement ps = con.prepareStatement("UPDATE characters SET MerchantMesos = ? WHERE id = ?", PreparedStatement.RETURN_GENERATED_KEYS)) {
-                                ps.setInt(1, (int) merchantMesos);
+                            // one statement, so a withdrawal or a second sale in between is not written over
+                            try (PreparedStatement ps = con.prepareStatement("UPDATE characters SET MerchantMesos = LEAST(COALESCE(MerchantMesos, 0) + ?, 2147483647) WHERE id = ?")) {
+                                ps.setInt(1, proceeds);
                                 ps.setInt(2, ownerId);
                                 ps.executeUpdate();
                             }

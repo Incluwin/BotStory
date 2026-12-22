@@ -27,6 +27,7 @@ import client.inventory.Equip;
 import client.inventory.InventoryType;
 import client.inventory.Item;
 import client.inventory.manipulator.InventoryManipulator;
+import config.YamlConfig;
 import constants.inventory.ItemConstants;
 import net.AbstractPacketHandler;
 import net.packet.InPacket;
@@ -55,9 +56,14 @@ import java.util.List;
 
 public final class MTSHandler extends AbstractPacketHandler {
     private static final Logger log = LoggerFactory.getLogger(MTSHandler.class);
+    private static final int MIN_LISTING_PRICE = 110;
+    static final int MAX_LISTING_PRICE = 100_000_000;
 
     @Override
     public void handlePacket(InPacket p, Client c) {
+        if (!YamlConfig.config.server.USE_MTS) {
+            return; // the Cash Shop opens the same flag the MTS does, so the switch has to hold here too
+        }
         // TODO add karma-to-untradeable flag on sold items here
 
         if (!c.getPlayer().getCashShop().isOpened()) {
@@ -400,92 +406,28 @@ public final class MTSHandler extends AbstractPacketHandler {
             case 14: //buy auction item now
                 break;
             case 16: { //buy
-                int id = p.readInt(); // id of the item
-                try (Connection con = DatabaseConnection.getConnection();
-                        PreparedStatement ps = con.prepareStatement(
-                                "SELECT * FROM mts_items WHERE id = ? AND transfer = 0 AND seller <> ?")) {
-                    ps.setInt(1, id);
-                    ps.setInt(2, c.getPlayer().getId());
-                    ResultSet rs = ps.executeQuery();
-                    if (rs.next()) {
-                        int price = rs.getInt("price") + 100 + (int) (rs.getInt("price") * 0.1); // taxes
-                        if (c.getPlayer().getCashShop().getCash(CashShop.NX_PREPAID) >= price) { // FIX
-                            int sellerId = rs.getInt("seller");
-                            try (PreparedStatement pse = con.prepareStatement(
-                                    "UPDATE mts_items SET seller = ?, transfer = 1 "
-                                            + "WHERE id = ? AND seller = ? AND transfer = 0")) {
-                                pse.setInt(1, c.getPlayer().getId());
-                                pse.setInt(2, id);
-                                pse.setInt(3, sellerId);
-                                if (pse.executeUpdate() != 1) {
-                                    c.sendPacket(PacketCreator.MTSFailBuy());
-                                    break;
-                                }
-                            }
-                            creditMtsSeller(con, sellerId, rs.getInt("price"));
-                            try (PreparedStatement pse = con.prepareStatement("DELETE FROM mts_cart WHERE itemid = ?")) {
-                                pse.setInt(1, id);
-                                pse.executeUpdate();
-                            }
-                            c.getPlayer().getCashShop().gainCash(4, -price);
-                            c.enableCSActions();
-                            c.sendPacket(getMTS(c.getPlayer().getCurrentTab(), c.getPlayer().getCurrentType(),c.getPlayer().getCurrentPage()));
-                            c.sendPacket(PacketCreator.MTSConfirmBuy());
-                            c.sendPacket(PacketCreator.showMTSCash(c.getPlayer()));
-                            c.sendPacket(PacketCreator.transferInventory(getTransfer(c.getPlayer().getId())));
-                            c.sendPacket(PacketCreator.notYetSoldInv(getNotYetSold(c.getPlayer().getId())));
-                            c.sendPacket(PacketCreator.enableActions());
-                        } else {
-                            c.sendPacket(PacketCreator.MTSFailBuy());
-                        }
-                    }
-                } catch (SQLException e) {
-                    monitoring.RuntimeFailureLogger.log(e);
+                if (buyListing(c, p.readInt())) {
+                    c.enableCSActions();
+                    c.sendPacket(getMTS(c.getPlayer().getCurrentTab(), c.getPlayer().getCurrentType(),c.getPlayer().getCurrentPage()));
+                    c.sendPacket(PacketCreator.MTSConfirmBuy());
+                    c.sendPacket(PacketCreator.showMTSCash(c.getPlayer()));
+                    c.sendPacket(PacketCreator.transferInventory(getTransfer(c.getPlayer().getId())));
+                    c.sendPacket(PacketCreator.notYetSoldInv(getNotYetSold(c.getPlayer().getId())));
+                    c.sendPacket(PacketCreator.enableActions());
+                } else {
                     c.sendPacket(PacketCreator.MTSFailBuy());
                 }
                 break;
             }
             case 17: { //buy from cart
-                int id = p.readInt(); // id of the item
-                try (Connection con = DatabaseConnection.getConnection();
-                        PreparedStatement ps = con.prepareStatement(
-                                "SELECT * FROM mts_items WHERE id = ? AND transfer = 0 AND seller <> ?")) {
-                    ps.setInt(1, id);
-                    ps.setInt(2, c.getPlayer().getId());
-                    ResultSet rs = ps.executeQuery();
-                    if (rs.next()) {
-                        int price = rs.getInt("price") + 100 + (int) (rs.getInt("price") * 0.1);
-                        if (c.getPlayer().getCashShop().getCash(CashShop.NX_PREPAID) >= price) {
-                            int sellerId = rs.getInt("seller");
-                            try (PreparedStatement pse = con.prepareStatement(
-                                    "UPDATE mts_items SET seller = ?, transfer = 1 "
-                                            + "WHERE id = ? AND seller = ? AND transfer = 0")) {
-                                pse.setInt(1, c.getPlayer().getId());
-                                pse.setInt(2, id);
-                                pse.setInt(3, sellerId);
-                                if (pse.executeUpdate() != 1) {
-                                    c.sendPacket(PacketCreator.MTSFailBuy());
-                                    break;
-                                }
-                            }
-                            creditMtsSeller(con, sellerId, rs.getInt("price"));
-                            try (PreparedStatement pse = con.prepareStatement("DELETE FROM mts_cart WHERE itemid = ?")) {
-                                pse.setInt(1, id);
-                                pse.executeUpdate();
-                            }
-                            c.getPlayer().getCashShop().gainCash(4, -price);
-                            c.sendPacket(getCart(c.getPlayer().getId()));
-                            c.enableCSActions();
-                            c.sendPacket(PacketCreator.MTSConfirmBuy());
-                            c.sendPacket(PacketCreator.showMTSCash(c.getPlayer()));
-                            c.sendPacket(PacketCreator.transferInventory(getTransfer(c.getPlayer().getId())));
-                            c.sendPacket(PacketCreator.notYetSoldInv(getNotYetSold(c.getPlayer().getId())));
-                        } else {
-                            c.sendPacket(PacketCreator.MTSFailBuy());
-                        }
-                    }
-                } catch (SQLException e) {
-                    monitoring.RuntimeFailureLogger.log(e);
+                if (buyListing(c, p.readInt())) {
+                    c.sendPacket(getCart(c.getPlayer().getId()));
+                    c.enableCSActions();
+                    c.sendPacket(PacketCreator.MTSConfirmBuy());
+                    c.sendPacket(PacketCreator.showMTSCash(c.getPlayer()));
+                    c.sendPacket(PacketCreator.transferInventory(getTransfer(c.getPlayer().getId())));
+                    c.sendPacket(PacketCreator.notYetSoldInv(getNotYetSold(c.getPlayer().getId())));
+                } else {
                     c.sendPacket(PacketCreator.MTSFailBuy());
                 }
                 break;
@@ -517,36 +459,104 @@ public final class MTSHandler extends AbstractPacketHandler {
     static boolean isValidListingRequest(int itemId, short quantity, int price,
             int totalQuantity, Item inventoryItem) {
         return quantity > 0
-                && price >= 110
+                && price >= MIN_LISTING_PRICE
+                && price <= MAX_LISTING_PRICE
                 && totalQuantity >= quantity
                 && inventoryItem != null
                 && inventoryItem.getItemId() == itemId
                 && inventoryItem.getQuantity() >= quantity;
     }
 
-    private void creditMtsSeller(Connection con, int sellerId, int price) throws SQLException {
-        for (Channel channel : Server.getInstance().getAllChannels()) {
-            Character seller = channel.getPlayerStorage().getCharacterById(sellerId);
-            if (seller != null) {
-                seller.getCashShop().gainCash(CashShop.NX_PREPAID, price);
-                return;
-            }
-        }
+    /** What a listing costs its buyer: the price, 100 NX and 10%. A long, as a listing's price may be any int. */
+    static long buyerPrice(int listingPrice) {
+        return listingPrice + 100L + (long) (listingPrice * 0.1);
+    }
 
-        try (PreparedStatement account = con.prepareStatement("SELECT accountid FROM characters WHERE id = ?")) {
-            account.setInt(1, sellerId);
-            try (ResultSet result = account.executeQuery()) {
-                if (!result.next()) {
-                    throw new SQLException("MTS seller character does not exist: " + sellerId);
+    /**
+     * Buys a listing: the item moves to the buyer and an offline seller is paid in one transaction, and only then do
+     * the buyer's and an online seller's NX change. False, with nothing changed, when it cannot be bought.
+     */
+    static boolean buyListing(Client c, int listingId) {
+        Character buyer = c.getPlayer();
+        int listingPrice;
+        long price;
+        Character onlineSeller;
+        try (Connection con = DatabaseConnection.getConnection()) {
+            int sellerId;
+            try (PreparedStatement ps = con.prepareStatement(
+                    "SELECT seller, price FROM mts_items WHERE id = ? AND transfer = 0 AND seller <> ?")) {
+                ps.setInt(1, listingId);
+                ps.setInt(2, buyer.getId());
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) {
+                        return false;
+                    }
+                    sellerId = rs.getInt("seller");
+                    listingPrice = rs.getInt("price");
                 }
-                try (PreparedStatement credit = con.prepareStatement(
-                        "UPDATE accounts SET nxPrepaid = nxPrepaid + ? WHERE id = ?")) {
-                    credit.setInt(1, price);
-                    credit.setInt(2, result.getInt("accountid"));
-                    if (credit.executeUpdate() != 1) {
-                        throw new SQLException("MTS seller account credit failed for character: " + sellerId);
+            }
+            price = buyerPrice(listingPrice);
+            if (listingPrice <= 0 || buyer.getCashShop().getCash(CashShop.NX_PREPAID) < price) {
+                return false;
+            }
+            onlineSeller = onlineCharacter(sellerId);
+
+            con.setAutoCommit(false);
+            try {
+                try (PreparedStatement claim = con.prepareStatement(
+                        "UPDATE mts_items SET seller = ?, transfer = 1 "
+                                + "WHERE id = ? AND seller = ? AND transfer = 0")) {
+                    claim.setInt(1, buyer.getId());
+                    claim.setInt(2, listingId);
+                    claim.setInt(3, sellerId);
+                    if (claim.executeUpdate() != 1) {
+                        con.rollback();
+                        return false;
                     }
                 }
+                if (onlineSeller == null) {
+                    creditOfflineSeller(con, sellerId, listingPrice);
+                }
+                try (PreparedStatement cart = con.prepareStatement("DELETE FROM mts_cart WHERE itemid = ?")) {
+                    cart.setInt(1, listingId);
+                    cart.executeUpdate();
+                }
+                con.commit();
+            } catch (SQLException e) {
+                con.rollback();
+                throw e;
+            } finally {
+                con.setAutoCommit(true);
+            }
+        } catch (SQLException e) {
+            monitoring.RuntimeFailureLogger.log(e);
+            return false;
+        }
+        buyer.getCashShop().gainCash(CashShop.NX_PREPAID, (int) -price); // price <= the buyer's cash, an int
+        if (onlineSeller != null) {
+            onlineSeller.getCashShop().gainCash(CashShop.NX_PREPAID, listingPrice);
+        }
+        return true;
+    }
+
+    private static Character onlineCharacter(int characterId) {
+        for (Channel channel : Server.getInstance().getAllChannels()) {
+            Character character = channel.getPlayerStorage().getCharacterById(characterId);
+            if (character != null) {
+                return character;
+            }
+        }
+        return null;
+    }
+
+    private static void creditOfflineSeller(Connection con, int sellerId, int price) throws SQLException {
+        try (PreparedStatement credit = con.prepareStatement(
+                "UPDATE accounts SET nxPrepaid = COALESCE(nxPrepaid, 0) + ? "
+                        + "WHERE id = (SELECT accountid FROM characters WHERE id = ?)")) {
+            credit.setInt(1, price);
+            credit.setInt(2, sellerId);
+            if (credit.executeUpdate() != 1) {
+                throw new SQLException("MTS seller account credit failed for character: " + sellerId);
             }
         }
     }

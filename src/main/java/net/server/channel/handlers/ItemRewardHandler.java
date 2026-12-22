@@ -75,9 +75,7 @@ public final class ItemRewardHandler extends AbstractPacketHandler {
             }
             InventoryManipulator.removeById(c, InventoryType.USE, itemId, 1, false, false);
             if (reward.worldmsg != null) {
-                String msg = reward.worldmsg;
-                msg.replaceAll("/name", c.getPlayer().getName());
-                msg.replaceAll("/item", ii.getName(reward.itemid));
+                String msg = worldMessage(reward.worldmsg, c.getPlayer().getName(), ii.getName(reward.itemid));
                 Server.getInstance().broadcastMessage(c.getWorld(), PacketCreator.serverNotice(6, msg));
             }
         }
@@ -93,6 +91,10 @@ public final class ItemRewardHandler extends AbstractPacketHandler {
             }
         }
         return null;
+    }
+
+    static String worldMessage(String template, String playerName, String itemName) {
+        return template.replace("/name", playerName).replace("/item", String.valueOf(itemName));
     }
 
     static long rewardPeriodMillis(int periodMinutes) {

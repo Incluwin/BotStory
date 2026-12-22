@@ -403,12 +403,12 @@ class CompanionManagerTest {
         h.store.seed(new RosterEntry(ANN, "mira", RosterState.BENCHED, Assignment.TRAIN, 0, 0, HENESYS, 0L, 3_120L, 0L,
                 row.recruitedAtMs(), row.benchedAtMs(), row.lastLedgerAtMs(), 0, null));
         Storage storage = mock(Storage.class);
-        when(storage.getMeso()).thenReturn(Integer.MAX_VALUE - 120);
+        when(storage.depositMeso(3_120L)).thenReturn(120);
         when(h.ann.getStorage()).thenReturn(storage);
 
         assertEquals("Mira banks 120 meso into your storage. Your storage is full; the rest stays in its haul.",
                 h.roster().bankIt(h.ann, mira));
-        verify(storage).setMeso(Integer.MAX_VALUE);
+        verify(storage).depositMeso(3_120L);
         assertEquals(3_000L, h.row(mira).haulMeso());
 
         when(h.ann.getMeso()).thenReturn(Integer.MAX_VALUE - 1_000);
@@ -423,7 +423,9 @@ class CompanionManagerTest {
         RosterEntry row = h.row(mira);
         h.store.seed(new RosterEntry(ANN, "mira", RosterState.BENCHED, Assignment.TRAIN, 0, 0, HENESYS, 0L, 3_120L, 0L,
                 row.recruitedAtMs(), row.benchedAtMs(), row.lastLedgerAtMs(), 0, null));
-        when(h.ann.getStorage()).thenReturn(mock(Storage.class));
+        Storage storage = mock(Storage.class);
+        when(storage.depositMeso(3_120L)).thenReturn(3_120);
+        when(h.ann.getStorage()).thenReturn(storage);
 
         assertEquals("Mira banks 3,120 meso into your storage.", h.roster().bankIt(h.ann, mira));
 

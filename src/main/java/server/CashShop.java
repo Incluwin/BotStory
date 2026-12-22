@@ -516,50 +516,73 @@ public class CashShop {
         }
     }
 
+    private record GiftRow(int id, CashItem cashItem, String from, String message, int ringId) {
+    }
+
+    /**
+     * Moves the gifts waiting for this character into its cash inventory. The rows read are the rows deleted, and they
+     * are gone before anything is given: a failed delete gives nothing (the gifts wait), and a gift sent in between
+     * waits for the next visit.
+     */
     public List<Pair<Item, String>> loadGifts() {
-        List<Pair<Item, String>> gifts = new ArrayList<>();
-
+        List<GiftRow> rows;
         try (Connection con = DatabaseConnection.getConnection()) {
-
-            try (PreparedStatement ps = con.prepareStatement("SELECT * FROM `gifts` WHERE `to` = ?")) {
-                ps.setInt(1, characterId);
-
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        notes++;
-                        CashItem cItem = CashItemFactory.getItem(rs.getInt("sn"));
-                        Item item = cItem.toItem();
-                        Equip equip = null;
-                        item.setGiftFrom(rs.getString("from"));
-                        if (item.getInventoryType().equals(InventoryType.EQUIP)) {
-                            equip = (Equip) item;
-                            equip.setRingId(rs.getInt("ringid"));
-                            gifts.add(new Pair<>(equip, rs.getString("message")));
-                        } else {
-                            gifts.add(new Pair<>(item, rs.getString("message")));
-                        }
-
-                        if (CashItemFactory.isPackage(cItem.getItemId())) { //Packages never contains a ring
-                            for (Item packageItem : CashItemFactory.getPackage(cItem.getItemId())) {
-                                packageItem.setGiftFrom(rs.getString("from"));
-                                addToInventory(packageItem);
-                            }
-                        } else {
-                            addToInventory(equip == null ? item : equip);
-                        }
-                    }
+            rows = giftRows(con);
+            con.setAutoCommit(false);
+            try (PreparedStatement ps = con.prepareStatement("DELETE FROM `gifts` WHERE id = ?")) {
+                for (GiftRow row : rows) {
+                    ps.setInt(1, row.id());
+                    ps.executeUpdate();
                 }
-            }
-
-            try (PreparedStatement ps = con.prepareStatement("DELETE FROM `gifts` WHERE `to` = ?")) {
-                ps.setInt(1, characterId);
-                ps.executeUpdate();
+                con.commit();
+            } catch (SQLException e) {
+                con.rollback();
+                throw e;
+            } finally {
+                con.setAutoCommit(true);
             }
         } catch (SQLException sqle) {
             monitoring.RuntimeFailureLogger.log(sqle);
+            return new ArrayList<>();
         }
 
+        List<Pair<Item, String>> gifts = new ArrayList<>();
+        for (GiftRow row : rows) {
+            notes++;
+            Item item = row.cashItem().toItem();
+            item.setGiftFrom(row.from());
+            if (item.getInventoryType().equals(InventoryType.EQUIP)) {
+                ((Equip) item).setRingId(row.ringId());
+            }
+            gifts.add(new Pair<>(item, row.message()));
+
+            if (CashItemFactory.isPackage(row.cashItem().getItemId())) { //Packages never contains a ring
+                for (Item packageItem : CashItemFactory.getPackage(row.cashItem().getItemId())) {
+                    packageItem.setGiftFrom(row.from());
+                    addToInventory(packageItem);
+                }
+            } else {
+                addToInventory(item);
+            }
+        }
         return gifts;
+    }
+
+    private List<GiftRow> giftRows(Connection con) throws SQLException {
+        List<GiftRow> rows = new ArrayList<>();
+        try (PreparedStatement ps = con.prepareStatement("SELECT * FROM `gifts` WHERE `to` = ?")) {
+            ps.setInt(1, characterId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    CashItem cashItem = CashItemFactory.getItem(rs.getInt("sn"));
+                    if (cashItem != null) { // an item the shop no longer has stays where it is
+                        rows.add(new GiftRow(rs.getInt("id"), cashItem, rs.getString("from"),
+                                rs.getString("message"), rs.getInt("ringid")));
+                    }
+                }
+            }
+        }
+        return rows;
     }
 
     public int getAvailableNotes() {

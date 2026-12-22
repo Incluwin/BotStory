@@ -485,9 +485,45 @@ public class Storage {
         if (meso < 0) {
             throw new RuntimeException();
         }
-        if (this.meso != meso) {
-            this.meso = meso;
-            markPersistenceDirty();
+        lock.lock();
+        try {
+            if (this.meso != meso) {
+                this.meso = meso;
+                markPersistenceDirty();
+            }
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * Adds {@code delta} (negative: takes it out) in one step; false, and nothing changed, when the storage would go
+     * below 0 or over the cap. The storage window (a packet thread) and a companion banking its haul (companion-ops)
+     * both change it, so neither may read, then set.
+     */
+    public boolean addMeso(long delta) {
+        lock.lock();
+        try {
+            long next = meso + delta;
+            if (next < 0 || next > Integer.MAX_VALUE) {
+                return false;
+            }
+            setMeso((int) next);
+            return true;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** Puts in as much of {@code amount} as fits, in one step, and returns what went in. */
+    public int depositMeso(long amount) {
+        lock.lock();
+        try {
+            int deposited = (int) Math.max(0L, Math.min(amount, (long) Integer.MAX_VALUE - meso));
+            setMeso(meso + deposited);
+            return deposited;
+        } finally {
+            lock.unlock();
         }
     }
 

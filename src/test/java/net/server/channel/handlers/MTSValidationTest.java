@@ -17,5 +17,7 @@ class MTSValidationTest {
         assertFalse(MTSHandler.isValidListingRequest(2000000, (short) 1, 109, 10, item));
         assertFalse(MTSHandler.isValidListingRequest(2000000, (short) 0, 110, 10, item));
         assertFalse(MTSHandler.isValidListingRequest(2000000, (short) 1, 110, 10, null));
+        assertTrue(MTSHandler.isValidListingRequest(2000000, (short) 1, MTSHandler.MAX_LISTING_PRICE, 10, item));
+        assertFalse(MTSHandler.isValidListingRequest(2000000, (short) 1, MTSHandler.MAX_LISTING_PRICE + 1, 10, item));
     }
 }

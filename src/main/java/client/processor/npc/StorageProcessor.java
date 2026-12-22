@@ -238,7 +238,10 @@ public class StorageProcessor {
                                 return;
                             }
                         }
-                        storage.setMeso(storageMesos - meso);
+                        if (!storage.addMeso(-(long) meso)) { // changed since it was read above
+                            c.sendPacket(PacketCreator.enableActions());
+                            return;
+                        }
                         try (var ledgerScope = MesoFlows.as(MesoAccount.STORAGE)) { chr.gainMeso(meso, false, true, false); }
                         chr.setUsedStorage();
                         log.debug("Chr {} {} {} mesos", c.getPlayer().getName(), meso > 0 ? "took out" : "stored", Math.abs(meso));
