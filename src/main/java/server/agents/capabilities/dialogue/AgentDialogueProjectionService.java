@@ -8,6 +8,8 @@ import java.util.Map;
 
 /** Audience/cooldown gate between operational events and visible Maple chat. */
 public final class AgentDialogueProjectionService implements AgentEventListener<AgentEvent> {
+    static final int SWEEP_SIZE = 1_024;
+
     private final AgentDialogueObserverView observers;
     private final AgentDialogueProjectionGateway gateway;
     private final Map<String, Long> cooldownUntil = new HashMap<>();
@@ -35,7 +37,14 @@ public final class AgentDialogueProjectionService implements AgentEventListener<
             return;
         }
         gateway.project(intent);
+        if (cooldownUntil.size() >= SWEEP_SIZE) {
+            cooldownUntil.values().removeIf(until -> until <= intent.occurredAtMs());
+        }
         cooldownUntil.put(cooldownKey, saturatedAdd(intent.occurredAtMs(), intent.cooldownMs()));
+    }
+
+    synchronized int rememberedCooldowns() {
+        return cooldownUntil.size();
     }
 
     private static long saturatedAdd(long value, long increment) {

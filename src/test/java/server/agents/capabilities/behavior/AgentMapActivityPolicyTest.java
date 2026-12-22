@@ -1,12 +1,30 @@
 package server.agents.capabilities.behavior;
 
 import org.junit.jupiter.api.Test;
+import server.maps.MapleMap;
+
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
 
 class AgentMapActivityPolicyTest {
+    @Test
+    void letsGoOfAnUnloadedMapWithoutWaitingForHundredsOfOthers() {
+        MapleMap unloaded = mock(MapleMap.class);
+        long now = 10_000_000_000_000L; // past any sweep the wall clock set
+        AgentMapActivityPolicy.DECISIONS.put(unloaded, new AgentMapActivityPolicy.DecisionWindow(now, Set.of()));
+
+        AgentMapActivityPolicy.dropStaleDecisions(now);
+        assertTrue(AgentMapActivityPolicy.DECISIONS.containsKey(unloaded), "still fresh");
+
+        AgentMapActivityPolicy.dropStaleDecisions(now + 3_600_000L);
+        assertFalse(AgentMapActivityPolicy.DECISIONS.containsKey(unloaded));
+        AgentMapActivityPolicy.NEXT_SWEEP_AT_MS.set(0L);
+    }
+
     @Test
     void doesNotRestAgentsWhenThereAreEnoughMobs() {
         assertFalse(AgentMapActivityPolicy.shouldAllocateRest(5, 5, 2, 3, 3));

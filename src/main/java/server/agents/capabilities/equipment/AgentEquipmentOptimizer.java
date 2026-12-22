@@ -1,5 +1,7 @@
 package server.agents.capabilities.equipment;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import client.Character;
 import client.Job;
 import client.inventory.Equip;
@@ -9,6 +11,7 @@ import server.agents.capabilities.combat.data.AgentAttackDataProvider;
 import server.agents.integration.AgentInventoryGatewayRuntime;
 import server.agents.integration.InventoryGateway;
 import server.combat.CombatFormulaProvider;
+import server.monitoring.ThrottledLogger;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -19,6 +22,7 @@ import java.util.Map;
  * Fixed-weapon equipment DP optimizer lifted unchanged from the legacy bot implementation.
  */
 public final class AgentEquipmentOptimizer {
+    private static final Logger log = LoggerFactory.getLogger(AgentEquipmentOptimizer.class);
     private static final int MAX_PARETO_STATES = config.AgentTuning.intValue("server.agents.capabilities.equipment.AgentEquipmentOptimizer.MAX_PARETO_STATES");
 
     private AgentEquipmentOptimizer() {
@@ -431,7 +435,8 @@ public final class AgentEquipmentOptimizer {
         try {
             hitChance = CombatFormulaProvider.getInstance().calculatePhysicalMobHitChance(
                     sim.totalAcc(), sim.level(), mobProfile.mobLevel(), mobProfile.mobAvoid());
-        } catch (Throwable t) {
+        } catch (RuntimeException | LinkageError failure) {
+            ThrottledLogger.warn("equipment-hit-chance", log, "Gear scoring has no hit chance; counting every swing as a hit", failure);
             hitChance = 1.0;
         }
         return Math.max(1, (int) Math.round(expectedAfterDef * hitChance * 1000.0));
@@ -481,7 +486,8 @@ public final class AgentEquipmentOptimizer {
             }
             return server.agents.capabilities.combat.data.AgentAttackTiming.adjustDelayMillis(
                     rawAnimationDelayMs, profile.getAttackSpeed());
-        } catch (Throwable t) {
+        } catch (RuntimeException | LinkageError failure) {
+            ThrottledLogger.warn("equipment-attack-delay", log, "Gear scoring has no attack delay for item " + itemId, failure);
             return 0;
         }
     }

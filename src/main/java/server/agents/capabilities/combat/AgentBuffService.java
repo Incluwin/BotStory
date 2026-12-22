@@ -1,5 +1,7 @@
 package server.agents.capabilities.combat;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import client.BuffStat;
 import client.Character;
 import client.Job;
@@ -14,6 +16,7 @@ import server.agents.integration.InventoryGateway;
 import server.StatEffect;
 import server.agents.runtime.AgentRuntimeEntry;
 import server.combat.CombatFormulaProvider;
+import server.monitoring.ThrottledLogger;
 import server.life.Monster;
 import tools.Pair;
 
@@ -35,6 +38,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * Default: off. Configured via chat ("buff on/off", "buff cheap/max").
  */
 public final class AgentBuffService {
+    private static final Logger log = LoggerFactory.getLogger(AgentBuffService.class);
 
     private static final long TICK_MS = config.AgentTuning.longValue("server.agents.capabilities.combat.AgentBuffService.TICK_MS");
     private static final double ACC_HIT_THRESHOLD = config.AgentTuning.doubleValue("server.agents.capabilities.combat.AgentBuffService.ACC_HIT_THRESHOLD");
@@ -367,6 +371,7 @@ public final class AgentBuffService {
         try {
             return inventory.getItemEffect(itemId);
         } catch (Exception e) {
+            ThrottledLogger.warn("agent-buff-item-effect", log, "No effect could be read for buff item " + itemId, e);
             return null;
         }
     }

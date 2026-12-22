@@ -57,6 +57,7 @@ public final class AgentCombatDispelRuntime {
         if (!caster.cast(entry, bot, skill, effect, nowMs)) {
             return false;
         }
+        LAST_CAST.values().removeIf(castAtMs -> nowMs - castAtMs >= config.DISPEL_INTERVAL_MS); // done with, or logged out
         LAST_CAST.put(bot.getId(), nowMs);
         return true;
     }

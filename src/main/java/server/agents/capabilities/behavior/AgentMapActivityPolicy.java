@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 import server.maps.MapleMap;
 
@@ -25,20 +26,28 @@ public final class AgentMapActivityPolicy {
     private static final long DECISION_CACHE_MS = config.AgentTuning.longValue("server.agents.capabilities.behavior.AgentMapActivityPolicy.DECISION_CACHE_MS");
     private static final int MOB_SCARCITY_WEIGHT_PERCENT = config.AgentTuning.intValue(
             "server.agents.capabilities.behavior.AgentMapActivityPolicy.MOB_SCARCITY_WEIGHT_PERCENT");
-    private static final Map<MapleMap, DecisionWindow> DECISIONS = new ConcurrentHashMap<>();
+    /** Keyed by the map itself, as channels and party-quest copies share ids: stale entries must go or they pin dead maps. */
+    static final Map<MapleMap, DecisionWindow> DECISIONS = new ConcurrentHashMap<>();
+    static final AtomicLong NEXT_SWEEP_AT_MS = new AtomicLong();
 
     private AgentMapActivityPolicy() {
     }
 
     public static boolean shouldRest(AgentRuntimeEntry entry, Character agent, long nowMs) {
         if (entry == null || agent == null || agent.getMap() == null || !AgentBehaviorRuntime.enabled(entry)) return false;
-        if (DECISIONS.size() > 512) {
-            DECISIONS.entrySet().removeIf(cached -> nowMs - cached.getValue().createdAtMs() > 5_000L);
-        }
+        dropStaleDecisions(nowMs);
         DecisionWindow window = DECISIONS.compute(agent.getMap(), (map, current) ->
                 current != null && nowMs - current.createdAtMs() <= DECISION_CACHE_MS
                         ? current : build(map, nowMs));
         return window.restingAgentIds().contains(agent.getId());
+    }
+
+    /** At most once per cache time: an unloaded map, with its monsters and items, is let go within two sweeps. */
+    static void dropStaleDecisions(long nowMs) {
+        long dueAtMs = NEXT_SWEEP_AT_MS.get();
+        if (nowMs >= dueAtMs && NEXT_SWEEP_AT_MS.compareAndSet(dueAtMs, nowMs + DECISION_CACHE_MS)) {
+            DECISIONS.values().removeIf(window -> nowMs - window.createdAtMs() > DECISION_CACHE_MS);
+        }
     }
 
     private static DecisionWindow build(MapleMap map, long nowMs) {
@@ -147,5 +156,5 @@ public final class AgentMapActivityPolicy {
         return competitive * 2 + drive + rotation;
     }
 
-    private record DecisionWindow(long createdAtMs, Set<Integer> restingAgentIds) { }
+    record DecisionWindow(long createdAtMs, Set<Integer> restingAgentIds) { }
 }
