@@ -129,7 +129,7 @@ public class ReactorScriptManager extends AbstractScriptManager {
     }
 
     private Invocable initializeInvocable(Client c, Reactor reactor) {
-        ScriptEngine engine = getInvocableScriptEngine("reactor/" + reactor.getId() + ".js", c);
+        ScriptEngine engine = getInvocableScriptEngine("reactor/" + reactor.getId() + ".js");
         if (engine == null) {
             return null;
         }

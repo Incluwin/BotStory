@@ -31,7 +31,7 @@ class CharacterSaveIndexesTest {
     void everyDeleteOfTheSaveFindsItsRowsThroughAnIndex() throws IOException {
         Set<String> deletes = new TreeSet<>();
         String character = Files.readString(Path.of("src/main/java/client/Character.java"));
-        deletes.addAll(deletes(between(character, "public synchronized void saveCharToDB(boolean notAutosave, SaveReason saveReason)",
+        deletes.addAll(deletes(between(character, "public synchronized boolean saveCharToDB(boolean notAutosave, SaveReason saveReason)",
                 "public void sendPolice(int greason")));
         deletes.addAll(deletes(between(character, "private static void deleteQuestProgressWhereCharacterId(", "\n    }\n")));
         deletes.addAll(deletes(between(Files.readString(Path.of("src/main/java/server/CashShop.java")),

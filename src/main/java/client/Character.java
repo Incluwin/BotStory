@@ -9793,16 +9793,17 @@ public class Character extends AbstractCharacterObject {
     }
 
     //ItemFactory saveItems and monsterbook.saveCards are the most time consuming here.
-    public synchronized void saveCharToDB(boolean notAutosave, SaveReason saveReason) {
+    /** False when the save failed: nothing was written and what it held is still marked unsaved, so it can be tried again. */
+    public synchronized boolean saveCharToDB(boolean notAutosave, SaveReason saveReason) {
         if (!loggedIn) {
-            return;
+            return true;
         }
 
         SavePlan<PersistenceSection> savePlan = persistenceDirty.plan(notAutosave);
         if (savePlan.isEmpty()) {
             persistenceDirty.complete(savePlan);
             CharacterSaveDiagnostics.recordSkipped(id, name, saveReason);
-            return;
+            return true;
         }
 
         List<Pet.PersistenceSnapshot> petSnapshot = new ArrayList<>();
@@ -10314,6 +10315,7 @@ public class Character extends AbstractCharacterObject {
                 savedFamilyEntries.forEach(FamilyEntry::savedSuccessfully);
                 persistenceDirty.complete(savePlan);
                 CharacterSaveDiagnostics.recordSuccess(id, name, notAutosave, saveReason, saveStartedNs);
+                return true;
             } catch (Exception e) {
                 con.rollback();
                 throw e;
@@ -10327,6 +10329,7 @@ public class Character extends AbstractCharacterObject {
             }
             CharacterSaveDiagnostics.recordFailure(id, name, notAutosave, saveReason, saveStartedNs);
             log.error("Error saving chr {}, level: {}, job: {}", name, level, job.getId(), e);
+            return false;
         } finally {
             SlowOperationLogger.warnIfSlow("character-save chr=" + id + " reason=" + saveReason + " autosave=" + !notAutosave, saveStartedNs, 1000);
         }

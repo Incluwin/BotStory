@@ -21,7 +21,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 package scripting;
 
-import client.Client;
 import com.oracle.truffle.js.scriptengine.GraalJSScriptEngine;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -67,16 +66,6 @@ public abstract class AbstractScriptManager {
         return graalScriptEngine;
     }
 
-    protected ScriptEngine getInvocableScriptEngine(String path, Client c) {
-        ScriptEngine engine = c.getScriptEngine("scripts/" + path);
-        if (engine == null) {
-            engine = getInvocableScriptEngine(path);
-            c.setScriptEngine(path, engine);
-        }
-
-        return engine;
-    }
-
     /**
      * Allow usage of "Java.type()" in script to look up host class
      */
@@ -84,9 +73,5 @@ public abstract class AbstractScriptManager {
         Bindings bindings = engine.getBindings(ScriptContext.ENGINE_SCOPE);
         bindings.put("polyglot.js.allowHostAccess", true);
         bindings.put("polyglot.js.allowHostClassLookup", true);
-    }
-
-    protected void resetContext(String path, Client c) {
-        c.removeScriptEngine("scripts/" + path);
     }
 }

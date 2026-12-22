@@ -40,6 +40,7 @@ import net.packet.logging.MonitoredChrLogger;
 import net.server.Server;
 import net.server.channel.Channel;
 import net.server.coordinator.login.LoginBypassCoordinator;
+import net.server.coordinator.session.CharacterTransitions;
 import net.server.coordinator.session.Hwid;
 import net.server.coordinator.session.SessionCoordinator;
 import net.server.coordinator.session.SessionCoordinator.AntiMulticlientResult;
@@ -89,7 +90,6 @@ import tools.HexTool;
 import tools.PacketCreator;
 import tools.PasswordHasher;
 
-import javax.script.ScriptEngine;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -102,7 +102,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedList;
@@ -127,6 +126,8 @@ public class Client extends ChannelInboundHandlerAdapter {
 
     public static final int LOGIN_NOTLOGGEDIN = 0;
     public static final int LOGIN_SERVER_TRANSITION = 1;
+    private static final int LOGOUT_SAVE_ATTEMPTS = 3;
+    private static final long LOGOUT_SAVE_RETRY_MS = 500L;
     public static final int LOGIN_LOGGEDIN = 2;
 
     private final Type type;
@@ -150,7 +151,6 @@ public class Client extends ChannelInboundHandlerAdapter {
     private int gmlevel;
     private Set<String> macs = new HashSet<>();
     private final Set<Short> observedObserverOpcodes = new HashSet<>();
-    private Map<String, ScriptEngine> engines = new HashMap<>();
     private byte characterSlots = 3;
     private byte loginattempt = 0;
     private String pin = "";
@@ -1166,7 +1166,9 @@ public class Client extends ChannelInboundHandlerAdapter {
 
     public final void disconnect(final boolean shutdown, final boolean cashshop) {
         if (canDisconnect()) {
-            ThreadManager.getInstance().newDatabaseTask(() -> disconnectInternal(shutdown, cashshop));
+            if (!ThreadManager.getInstance().newDatabaseTask(() -> disconnectInternal(shutdown, cashshop))) {
+                disconnectInternal(shutdown, cashshop); // the queue is full: once only, so nobody else would do it
+            }
         }
     }
 
@@ -1265,7 +1267,7 @@ public class Client extends ChannelInboundHandlerAdapter {
 
                     player.saveCooldowns();
                     player.cancelAllDebuffs();
-                    player.saveCharToDB(true, SaveReason.LOGOUT);
+                    saveOnLogout(player, this instanceof BotClient ? 1 : LOGOUT_SAVE_ATTEMPTS, LOGOUT_SAVE_RETRY_MS);
 
                     player.logOff();
                     if (YamlConfig.config.server.INSTANT_NAME_CHANGE) {
@@ -1292,9 +1294,29 @@ public class Client extends ChannelInboundHandlerAdapter {
             if (!Server.getInstance().hasCharacteridInTransition(this)) {
                 updateLoginState(Client.LOGIN_NOTLOGGEDIN);
             }
-
-            engines = null; // thanks Tochi for pointing out a NPE here
         }
+    }
+
+    /**
+     * The last save of a session: after it the character is dropped, so a failed one is tried again (a lock timeout or
+     * a database restart passes) before its progress since the last autosave is given up.
+     */
+    static boolean saveOnLogout(Character player, int attempts, long retryMs) {
+        for (int attempt = 1; attempt <= attempts; attempt++) {
+            if (player.saveCharToDB(true, SaveReason.LOGOUT)) {
+                return true;
+            }
+            if (attempt < attempts) {
+                try {
+                    Thread.sleep(retryMs * attempt);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+        }
+        log.error("Chr {} ({}) logged out unsaved: its progress since its last save is lost", player.getName(), player.getId());
+        return false;
     }
 
     private void clear() {
@@ -1310,7 +1332,6 @@ public class Client extends ChannelInboundHandlerAdapter {
         this.macs = null;
         this.hwid = null;
         this.birthday = null;
-        this.engines = null;
         this.player = null;
     }
 
@@ -1337,6 +1358,7 @@ public class Client extends ChannelInboundHandlerAdapter {
     public void setCharacterOnSessionTransitionState(int cid) {
         this.updateLoginState(Client.LOGIN_SERVER_TRANSITION);
         this.inTransition = true;
+        CharacterTransitions.getInstance().issue(cid, getRemoteAddress());
         Server.getInstance().setCharacteridInTransition(this, cid);
     }
 
@@ -1413,18 +1435,6 @@ public class Client extends ChannelInboundHandlerAdapter {
 
     public void setGMLevel(int level) {
         gmlevel = level;
-    }
-
-    public void setScriptEngine(String name, ScriptEngine e) {
-        engines.put(name, e);
-    }
-
-    public ScriptEngine getScriptEngine(String name) {
-        return engines.get(name);
-    }
-
-    public void removeScriptEngine(String name) {
-        engines.remove(name);
     }
 
     public NPCConversationManager getCM() {

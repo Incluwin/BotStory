@@ -55,7 +55,7 @@ public class NPCScriptManager extends AbstractScriptManager {
     public boolean isNpcScriptAvailable(Client c, String fileName) {
         ScriptEngine engine = null;
         if (fileName != null) {
-            engine = getInvocableScriptEngine("npc/" + fileName + ".js", c);
+            engine = getInvocableScriptEngine("npc/" + fileName + ".js");
         }
 
         return engine != null;
@@ -122,7 +122,7 @@ public class NPCScriptManager extends AbstractScriptManager {
                 return;
             }
             cms.put(c, cm);
-            ScriptEngine engine = getInvocableScriptEngine("npc/" + filename + ".js", c);
+            ScriptEngine engine = getInvocableScriptEngine("npc/" + filename + ".js");
 
             if (engine == null) {
                 c.getPlayer().dropMessage(1, "NPC " + npc + " is uncoded.");
@@ -162,15 +162,15 @@ public class NPCScriptManager extends AbstractScriptManager {
                 ScriptEngine engine = null;
                 if (!itemScript) {
                     if (fileName != null) {
-                        engine = getInvocableScriptEngine("npc/" + fileName + ".js", c);
+                        engine = getInvocableScriptEngine("npc/" + fileName + ".js");
                     }
                 } else {
                     if (fileName != null) {     // thanks MiLin for drafting NPC-based item scripts
-                        engine = getInvocableScriptEngine("item/" + fileName + ".js", c);
+                        engine = getInvocableScriptEngine("item/" + fileName + ".js");
                     }
                 }
                 if (engine == null) {
-                    engine = prepared != null ? prepared : getInvocableScriptEngine(npcScriptPath(npc), c);
+                    engine = prepared != null ? prepared : getInvocableScriptEngine(npcScriptPath(npc));
                     cm.resetItemScript();
                 }
                 if (engine == null) {
@@ -225,13 +225,6 @@ public class NPCScriptManager extends AbstractScriptManager {
         c.getPlayer().setNpcCooldown(System.currentTimeMillis());
         cms.remove(c);
         scripts.remove(c);
-
-        String scriptFolder = (cm.isItemScript() ? "item" : "npc");
-        if (cm.getScriptName() != null) {
-            resetContext(scriptFolder + "/" + cm.getScriptName() + ".js", c);
-        } else {
-            resetContext(scriptFolder + "/" + cm.getNpc() + ".js", c);
-        }
 
         c.getPlayer().flushDelayedUpdateQuests();
     }

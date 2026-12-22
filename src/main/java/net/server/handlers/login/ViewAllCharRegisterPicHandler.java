@@ -5,6 +5,7 @@ import net.AbstractPacketHandler;
 import net.packet.InPacket;
 import net.server.Server;
 import net.server.coordinator.session.Hwid;
+import net.server.coordinator.session.GmLoginSecurity;
 import net.server.coordinator.session.SessionCoordinator;
 import net.server.coordinator.session.SessionCoordinator.AntiMulticlientResult;
 import net.server.world.World;
@@ -63,6 +64,15 @@ public final class ViewAllCharRegisterPicHandler extends AbstractPacketHandler {
 
         Server server = Server.getInstance();
         if (!server.haveCharacterEntry(c.getAccID(), charId)) {
+            SessionCoordinator.getInstance().closeSession(c, true);
+            return;
+        }
+
+        if (GmLoginSecurity.blockIfGmFromRemote(c, charId)) {
+            return;
+        }
+
+        if (c.getPic() != null && !c.getPic().isEmpty()) { // registers a first PIC, never replaces one
             SessionCoordinator.getInstance().closeSession(c, true);
             return;
         }

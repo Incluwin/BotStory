@@ -45,6 +45,7 @@ import net.server.PlayerBuffValueHolder;
 import net.server.Server;
 import net.server.channel.Channel;
 import net.server.channel.CharacterIdChannelPair;
+import net.server.coordinator.session.CharacterTransitions;
 import net.server.coordinator.session.Hwid;
 import net.server.coordinator.session.SessionCoordinator;
 import net.server.coordinator.world.EventRecallCoordinator;
@@ -146,6 +147,13 @@ public final class PlayerLoggedinHandler extends AbstractPacketHandler {
             }
 
             c.setHwid(hwid);
+
+            if (!CharacterTransitions.getInstance().claim(cid, c.getRemoteAddress())) {
+                log.warn("Refused a channel login for chr {} from {}: the server did not send that address there",
+                        cid, c.getRemoteAddress());
+                c.disconnect(true, false);
+                return;
+            }
 
             if (!server.validateCharacteridInTransition(c, cid)) {
                 c.disconnect(true, false);

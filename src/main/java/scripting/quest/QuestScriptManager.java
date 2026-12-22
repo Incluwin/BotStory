@@ -50,9 +50,9 @@ public class QuestScriptManager extends AbstractScriptManager {
     }
 
     private ScriptEngine getQuestScriptEngine(Client c, short questid) {
-        ScriptEngine engine = getInvocableScriptEngine("quest/" + questid + ".js", c);
+        ScriptEngine engine = getInvocableScriptEngine("quest/" + questid + ".js");
         if (engine == null && GameConstants.isMedalQuest(questid)) {
-            engine = getInvocableScriptEngine("quest/medalQuest.js", c);   // start generic medal quest
+            engine = getInvocableScriptEngine("quest/medalQuest.js");   // start generic medal quest
         }
 
         return engine;
@@ -209,7 +209,6 @@ public class QuestScriptManager extends AbstractScriptManager {
         qms.remove(c);
         scripts.remove(c);
         c.getPlayer().setNpcCooldown(System.currentTimeMillis());
-        resetContext("quest/" + qm.getQuest() + ".js", c);
         c.getPlayer().flushDelayedUpdateQuests();
     }
 
