@@ -10,13 +10,17 @@ final class DeploymentSecurityPolicy {
     private DeploymentSecurityPolicy() {
     }
 
+    static boolean isProduction(String profile) {
+        return "production".equalsIgnoreCase(profile);
+    }
+
     static void validate(String profile, boolean pinEnabled, boolean picEnabled,
                          boolean allowInsecureAuth, boolean automaticRegister,
                          String databaseUser, String databasePassword, boolean mtsEnabled) {
         if ("local".equalsIgnoreCase(profile)) {
             return;
         }
-        if (!"production".equalsIgnoreCase(profile)) {
+        if (!isProduction(profile)) {
             throw new IllegalStateException("DEPLOYMENT_PROFILE must be either local or production");
         }
         if ((!pinEnabled || !picEnabled) && !allowInsecureAuth) {

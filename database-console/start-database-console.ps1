@@ -131,6 +131,7 @@ Copy-Item -Path (Join-Path $webRoot ".next/static") -Destination (Join-Path $sta
     -Recurse -Force
 
 $webServer = Join-Path $standaloneRoot "server.js"
+$env:HOSTNAME = "127.0.0.1" # Next.js listens on every address without it, and the Console has no login
 $web = Start-Process -FilePath $nodeExecutable -ArgumentList "`"$webServer`"" `
     -WorkingDirectory $webRoot -WindowStyle Hidden -PassThru `
     -RedirectStandardOutput (Join-Path $logRoot "web.log") `

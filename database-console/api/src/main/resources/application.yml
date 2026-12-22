@@ -1,4 +1,6 @@
 server:
+  # The Console has no login: whoever reaches this port can edit the game database. Keep it on this computer.
+  address: ${DATABASE_CONSOLE_BIND_ADDRESS:127.0.0.1}
   port: 8081
   servlet:
     session:

@@ -1019,7 +1019,9 @@ public class Server {
             ch.reloadEventScriptManager();
         }
 
-        if (YamlConfig.config.server.ENABLE_GM_TEST_QUEUE) {
+        if (YamlConfig.config.server.ENABLE_GM_TEST_QUEUE && DeploymentSecurityPolicy.isProduction(YamlConfig.config.server.DEPLOYMENT_PROFILE)) {
+            log.warn("ENABLE_GM_TEST_QUEUE is ignored in the production profile: whoever can write to logs/ could run GM commands");
+        } else if (YamlConfig.config.server.ENABLE_GM_TEST_QUEUE) {
             tools.test.GmTestQueueWatcher.start(
                     java.nio.file.Paths.get("logs", "gm-command-queue.txt"));
         }
@@ -1248,7 +1250,7 @@ public class Server {
 
         log.info("Agent scheduler health {}", server.agents.monitoring.AgentSchedulerHealthLine.next());
 
-        if (snapshot.idleMapCandidates() > 0 || snapshot.loadedMaps() >= previousHighWatermark + 100) {
+        if (snapshot.loadedMaps() >= previousHighWatermark + 100) { // idle maps alone are normal: the unloader takes them
             log.warn("Scale health map growth watch loaded={} active={} idleCandidates={} previousHighWatermark={} highWatermark={}",
                     snapshot.loadedMaps(), snapshot.activeMaps(), snapshot.idleMapCandidates(), previousHighWatermark, loadedMapHighWatermark);
         }

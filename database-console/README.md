@@ -26,6 +26,9 @@ Set both database passwords in `database-console/.env`, then launch both service
 
 Stop them with `.\database-console\stop-database-console.cmd`.
 
+The Console has no login, so both services listen on this computer only (`127.0.0.1`). Setting
+`DATABASE_CONSOLE_BIND_ADDRESS` to another address lets everyone who can reach it edit the game database.
+
 The launcher uses a system Node.js 22 installation when available and otherwise uses the Codex
 bundled Node runtime already installed on this workstation. Docker deployments include both runtimes.
 
