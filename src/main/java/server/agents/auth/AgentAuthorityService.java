@@ -15,6 +15,9 @@ import java.util.stream.Collectors;
  * trading, and Agent lifecycle identity. Names are resolved from the live
  * character at command ingress; command audit records should continue to use
  * the stable character and account IDs.</p>
+ *
+ * <p>An administrator commands every loaded Agent, so that list also needs GM
+ * rank: any player could take a listed name on a new server.</p>
  */
 public final class AgentAuthorityService {
     /** An external grant of operator authority: true when the actor may command its own companions. */
@@ -53,16 +56,17 @@ public final class AgentAuthorityService {
     }
 
     public static boolean hasRole(Character actor, AgentAuthorityRole required) {
-        AgentAuthorityRole role = actor == null ? null : roleForName(actor.getName());
+        AgentAuthorityRole role = actor == null ? null : roleOf(actor);
         return role != null && role.permits(required);
     }
 
-    public static AgentAuthorityRole roleForName(String name) {
-        String normalized = normalize(name);
+    private static AgentAuthorityRole roleOf(Character actor) {
+        String normalized = normalize(actor.getName());
         if (normalized.isEmpty()) {
             return null;
         }
-        if (names(config.AgentYamlConfig.config.agent.AGENT_AUTHORITY_ADMINISTRATOR_NAMES).contains(normalized)) {
+        if (actor.isGM()
+                && names(config.AgentYamlConfig.config.agent.AGENT_AUTHORITY_ADMINISTRATOR_NAMES).contains(normalized)) {
             return AgentAuthorityRole.ADMINISTRATOR;
         }
         if (names(config.AgentYamlConfig.config.agent.AGENT_AUTHORITY_OPERATOR_NAMES).contains(normalized)) {

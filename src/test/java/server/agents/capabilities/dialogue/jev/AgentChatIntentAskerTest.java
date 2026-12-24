@@ -168,6 +168,7 @@ class AgentChatIntentAskerTest {
         Character character = mock(Character.class);
         when(character.getId()).thenReturn(id);
         when(character.getName()).thenReturn(name);
+        when(character.isGM()).thenReturn("Kiwi".equals(name));
         when(character.getClient()).thenReturn(client);
         return character;
     }

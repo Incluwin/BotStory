@@ -39,6 +39,7 @@ class AgentChatRouteCoordinatorTest {
     void compactChatRouteUsesAgentRuntimeDefaults() {
         Character leader = mock(Character.class);
         when(leader.getName()).thenReturn("Kiwi");
+        when(leader.isGM()).thenReturn(true);
         AgentReplyChannel channel = AgentReplyChannel.MAP;
 
         try (MockedStatic<AgentChatIngressService> ingress = mockStatic(AgentChatIngressService.class)) {

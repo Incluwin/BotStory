@@ -551,6 +551,7 @@ class AgentWhisperDelayedAnswerTest {
         Character character = mock(Character.class);
         when(character.getId()).thenReturn(id);
         when(character.getName()).thenReturn(id == 1 ? "Kiwi" : "Agent" + id);
+        when(character.isGM()).thenReturn(id == 1);
         when(character.getClient()).thenReturn(client);
         return character;
     }

@@ -523,6 +523,7 @@ class CompanionDirectoryTest {
         Character character = mock(Character.class);
         when(character.getId()).thenReturn(id);
         when(character.getName()).thenReturn(name);
+        when(character.isGM()).thenReturn(id == ADMIN);
         return character;
     }
 }

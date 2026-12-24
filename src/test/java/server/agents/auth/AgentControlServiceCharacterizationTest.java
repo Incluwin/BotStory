@@ -85,7 +85,10 @@ class AgentControlServiceCharacterizationTest {
         config.AgentYamlConfig.config.agent.AGENT_AUTHORITY_ADMINISTRATOR_NAMES = "Gm";
         installDirectory();
 
-        AgentAuthorizationResult result = ensureCanControlOlwen(character(30, "Gm"));
+        Character gm = character(30, "Gm");
+        when(gm.isGM()).thenReturn(true);
+
+        AgentAuthorizationResult result = ensureCanControlOlwen(gm);
 
         assertFalse(result.allowed());
         assertEquals("'Olwen' does not take orders from you.", result.failureMessage());
