@@ -352,10 +352,6 @@ class AgentOpqNavigationGraphTest {
                                                   Consumer<AgentRuntimeEntry> prepare,
                                                   Function<Point, Point> targetFor, Predicate<Point> done) {
         MapleMap map = AgentNavigationMapLoader.loadMapGeometry(mapId);
-        AgentMovementProfile profile = new AgentMovementProfile(speed, jump);
-        // The tick only asks for the graph in the background; live, a room's graph is warm before its runner arrives.
-        // Without this the loop raced that build; in a full suite run the build never landed and the Agent never moved.
-        AgentNavigationGraphService.getGraph(map, profile);
         AtomicReference<Point> position = new AtomicReference<>(new Point(start));
         Character agent = mock(Character.class);
         when(agent.getPosition()).thenAnswer(invocation -> new Point(position.get()));
@@ -371,6 +367,11 @@ class AgentOpqNavigationGraphTest {
         when(agent.isAlive()).thenReturn(true);
         when(agent.getTotalMoveSpeedStat()).thenReturn(speed);
         when(agent.getTotalJumpStat()).thenReturn(jump);
+        // The tick only asks for the graph in the background; live, a room's graph is warm before its runner arrives.
+        // Without this the loop raced that build; in a full suite run the build never landed and the Agent never moved.
+        // fromCharacter, as the movement does: the way up forbids movement skills, so every speed is base there.
+        AgentMovementProfile profile = AgentMovementProfile.fromCharacter(agent);
+        AgentNavigationGraphService.getGraph(map, profile);
         AgentRuntimeEntry entry = new AgentRuntimeEntry(agent, null, null);
         AgentMovementStateRuntime.setMovementProfile(entry, profile);
         entry.simulationState().transitionTo(AgentSimulationMode.BACKGROUND_ACTIVE, 0L);

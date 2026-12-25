@@ -176,8 +176,6 @@ class AgentOpqTrialDoorsTest {
     /** Kes on {@code map} at {@code start} with the real movement and graph; the coordinator's moves drive it. */
     private AgentRuntimeEntry drive(MapleMap map, Point start, int speed, int jump, AgentOpqMemberState.Role role,
                                     AgentOpqDefinition.Room room, int subroom) {
-        AgentMovementProfile profile = new AgentMovementProfile(speed, jump);
-        AgentNavigationGraphService.getGraph(map, profile);
         position.set(new Point(start));
         when(kes.getPosition()).thenAnswer(invocation -> new Point(position.get()));
         doAnswer(invocation -> { position.set(new Point(invocation.getArgument(0))); return null; })
@@ -188,6 +186,11 @@ class AgentOpqTrialDoorsTest {
         when(kes.isAlive()).thenReturn(true);
         when(kes.getTotalMoveSpeedStat()).thenReturn(speed);
         when(kes.getTotalJumpStat()).thenReturn(jump);
+        // The profile the movement uses here: the way up forbids movement skills (fieldLimit), so speed and jump are
+        // base there. Its graph is built now; else the first tick has it built in the background, and with no cached
+        // graph (CI) the 2,400 ticks are over, on another profile's jump arcs, before it is ready.
+        AgentMovementProfile profile = AgentMovementProfile.fromCharacter(kes);
+        AgentNavigationGraphService.getGraph(map, profile);
         AgentRuntimeEntry real = new AgentRuntimeEntry(kes, null, null);
         AgentMovementStateRuntime.setMovementProfile(real, profile);
         real.simulationState().transitionTo(AgentSimulationMode.BACKGROUND_ACTIVE, 0L);

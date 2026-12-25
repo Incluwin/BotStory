@@ -1,6 +1,7 @@
 package server.agents.monitoring;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import server.agents.runtime.AgentTickSliceKind;
 import server.agents.runtime.scheduler.AgentLoadSheddingLevel;
@@ -16,6 +17,12 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class AgentSchedulerMetricsTest {
+    /** The counters are JVM-wide: any test that ran a scheduler before this class has counted into them. */
+    @BeforeEach
+    void setUp() {
+        AgentSchedulerMetrics.reset();
+    }
+
     @AfterEach
     void tearDown() {
         AgentSchedulerMetrics.reset();

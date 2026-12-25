@@ -257,18 +257,26 @@ class AgentBuildServiceTest {
     void initialSyncHeroKeepsPendingSpUntilVariantIsChosen() {
         Character bot = mock(Character.class);
         AgentRuntimeEntry entry = new AgentRuntimeEntry(bot, mock(Character.class), mock(ScheduledFuture.class));
+        int heroBook = GameConstants.getSkillBook(Job.HERO.getId());
         int[] remainingSps = new int[5];
-        remainingSps[3] = 1;
+        remainingSps[heroBook] = 1;
 
         when(bot.getLevel()).thenReturn(120);
         when(bot.getJob()).thenReturn(Job.HERO);
-        when(bot.getRemainingSps()).thenReturn(remainingSps);
         when(bot.getRemainingAp()).thenReturn(0);
+        stubSkillState(bot, remainingSps, new HashMap<>());
+        when(bot.getMasterLevel(any(Skill.class))).thenReturn(10); // the instructor's skills are known already
 
-        AgentBuildService.checkLevelUp(entry, bot);
+        // The skill table is JVM-wide, loaded or empty by whichever tests ran before: give one, loaded as on the server.
+        try (MockedStatic<SkillFactory> skillFactory = mockStatic(SkillFactory.class)) {
+            skillFactory.when(() -> SkillFactory.getSkill(anyInt()))
+                    .thenAnswer(invocation -> mockSkill(invocation.getArgument(0), 30, true));
+
+            AgentBuildService.checkLevelUp(entry, bot);
+        }
 
         assertEquals(120, AgentBuildStateRuntime.lastKnownLevel(entry));
-        assertEquals(1, remainingSps[3]);
+        assertEquals(1, remainingSps[heroBook]);
         verify(bot, never()).gainSp(anyInt(), anyInt(), anyBoolean());
         verify(bot, never()).changeSkillLevel(any(Skill.class), anyByte(), anyInt(), anyLong());
     }
