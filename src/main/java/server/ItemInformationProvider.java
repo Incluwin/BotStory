@@ -149,7 +149,7 @@ public class ItemInformationProvider {
     protected Map<Integer, QuestConsItem> questItemConsCache = new HashMap<>();
     private final Map<Integer, Integer> vegaSpellByScroll;
 
-    private ItemInformationProvider() {
+    ItemInformationProvider() {
         loadCardIdData();
         itemData = DataProviderFactory.getDataProvider(WZFiles.ITEM);
         equipData = DataProviderFactory.getDataProvider(WZFiles.CHARACTER);
@@ -1615,7 +1615,9 @@ public class ItemInformationProvider {
             while (rs.next()) {
                 monsterBookID.put(rs.getInt(1), rs.getInt(2));
             }
-        } catch (SQLException e) {
+        } catch (SQLException | IllegalStateException e) {
+            // IllegalStateException = the pool is not up yet. As in MonsterInformationProvider: this runs in the class
+            // initializer, and letting it escape would leave the class unloadable for the rest of the JVM.
             monitoring.RuntimeFailureLogger.log(e);
         }
     }

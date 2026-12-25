@@ -15,6 +15,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -35,6 +36,14 @@ class ItemInformationProviderItemNamesTest {
             database.when(DatabaseConnection::getConnection).thenThrow(new SQLException("no database in this test"));
             ii = ItemInformationProvider.getInstance();
         }
+    }
+
+    @Test
+    void aProviderBuiltBeforeTheDatabasePoolStillLoads() {
+        // tests run without a pool, and whichever touches the provider first builds the JVM's one instance
+        ItemInformationProvider early = new ItemInformationProvider();
+
+        assertEquals("Red Potion", early.getName(2000000));
     }
 
     @Test
